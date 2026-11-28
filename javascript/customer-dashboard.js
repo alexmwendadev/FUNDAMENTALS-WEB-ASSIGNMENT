@@ -71,12 +71,20 @@
         try {
             // POST /api/orders/<id>/pay
             const res = await fetch(`${API_BASE}/api/orders/${order.id}/pay`, { method: 'POST', headers: authHeaders });
-            // the reply with the Pesapal address
+            // the reply
             const data = await res.json();
             // show the backend's reason below
             if (!res.ok) throw new Error(errorMessage(data, 'Could not start the payment.'));
-            // go to Pesapal
-            window.location.href = data.redirect_url;
+            
+            // NEW: IntaSend sends a prompt, it doesn't redirect. Show a success message!
+            say('✅ Prompt sent! Check your phone and enter your M-Pesa PIN.', true);
+            btn.textContent = 'Prompt Sent';
+            
+            // Optional: Wait 5 seconds, then reload the table to see if the payment went through
+            setTimeout(async () => {
+                render(await fetchOrders());
+            }, 5000);
+            
         // something failed
         } catch (err) {
             // NEW: Show inline error

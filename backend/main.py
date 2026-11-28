@@ -31,7 +31,6 @@ from services import ServiceError
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("shamba")
 
-# 1. Create tables directly based on the updated models
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Shamba Fresh API")
@@ -325,7 +324,6 @@ def _own_order(db, order_id, user):
         raise HTTPException(status_code=404, detail="Order not found")
     return order
 
-# Updated: Trigger IntaSend STK Push and return a message
 def _start_payment(db, order, user, email=None):
     now = services.now_iso()
     payment = models.Payment(
@@ -339,7 +337,6 @@ def _start_payment(db, order, user, email=None):
     db.refresh(payment)
 
     pesapal_phone = order.phone or user.phone or "254712345678"
-    # IntaSend requires an email for receipts
     customer_email = user.email or email or config.PESAPAL_FALLBACK_EMAIL
 
     try:
@@ -388,7 +385,11 @@ def checkout(req: schemas.CheckoutRequest, db: Session = Depends(get_db), curren
         raise HTTPException(status_code=400, detail="This product has no valid price yet. Please contact the farmer.")
     services.check_stock(req.quantity, product.stock)
 
-    phone = current_user.phone 
+    # NEW: Use the phone number typed at checkout
+    phone = services.normalize_kenyan_phone(req.phone)
+    if not phone:
+        raise HTTPException(status_code=400, detail="Enter a valid M-Pesa phone number, e.g. 0712345678")
+
     location = req.location.strip()
     if len(location) < 3:
         raise HTTPException(status_code=400, detail="Enter your delivery location")
@@ -446,12 +447,10 @@ def verify_order(order_id: int, db: Session = Depends(get_db), current_user: mod
         raise HTTPException(status_code=502, detail="We couldn't check the payment just now. Please try again shortly.")
     return _verify_response(db, order, None)
 
-# IntaSend Webhook
 @app.post("/api/intasend/webhook")
 async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
     data = await request.json()
     
-    # Security check: Verify the challenge string from IntaSend
     if data.get("challenge") != config.INTASEND_WEBHOOK_CHALLENGE:
         log.warning("IntaSend webhook received with invalid challenge")
         raise HTTPException(status_code=403, detail="Invalid challenge")

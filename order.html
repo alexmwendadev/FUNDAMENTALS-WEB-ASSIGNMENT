@@ -16,7 +16,7 @@
     <div class="auth-left">
       <div class="auth-left-content">
         <h1>Complete<br>Order.</h1>
-        <p>Choose how much you need and where to deliver it. You will pay on Pesapal's secure page with M-Pesa or card.</p>
+        <p>Choose how much you need and where to deliver it. You will receive an M-Pesa prompt to pay.</p>
       </div>
     </div>
     <div class="auth-right signup-mode">
@@ -37,15 +37,24 @@
             <strong id="order-total" style="font-size: 1.8rem; color: var(--leaf); font-family: var(--head);">—</strong>
           </div>
 
+          <!-- NEW: M-Pesa Phone Number Input -->
+          <div class="input-group">
+            <label for="phone">M-Pesa Phone Number</label>
+            <input type="tel" id="phone" placeholder="0712 345 678" required>
+            <small class="hint">The prompt will be sent to this number.</small>
+          </div>
+
           <div class="input-group">
             <label for="email">Email Address</label>
             <input type="email" id="email" placeholder="you@example.com" required>
             <small class="hint">Your payment receipt is sent here.</small>
           </div>
+          
           <div class="input-group">
             <label for="location">Delivery Location</label>
             <input type="text" id="location" placeholder="e.g. Thika Road, Nairobi" required>
           </div>
+          
           <button type="submit" class="btn main auth-submit" id="pay-btn">Continue to payment</button>
           <small id="checkout-msg" class="feedback" role="status" style="text-align:center; margin-top:10px;"></small>
         </form>

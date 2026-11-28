@@ -56,10 +56,10 @@ class ProductResponse(BaseModel):
 class CheckoutRequest(BaseModel):
     product_id: int
     quantity: int = Field(ge=1, le=10000)
+    phone: str = Field(min_length=10, max_length=15)  # NEW: The M-Pesa number
     location: str = Field(min_length=3, max_length=200)
     email: Optional[str] = Field(default=None, max_length=254)
 
-# Updated: Removed redirect_url, added message
 class CheckoutResponse(BaseModel):
     order_id: int
     message: str

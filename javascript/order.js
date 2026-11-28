@@ -19,6 +19,7 @@
     const qtyInput = document.getElementById('order-qty');
     const qtyError = document.getElementById('qty-error');
     const totalEl = document.getElementById('order-total');
+    const phoneInput = document.getElementById('phone'); // NEW
     const locationInput = document.getElementById('location');
     const emailInput = document.getElementById('email');
     const btn = document.getElementById('pay-btn');
@@ -78,7 +79,8 @@
     document.getElementById('qty-unit').textContent = product.unit;
     document.getElementById('qty-hint').textContent = `${product.stock} ${product.unit} available`;
     
-    // pre-fill their email if the account has one
+    // pre-fill their saved phone number and email if the account has them
+    phoneInput.value = me.phone || '';
     emailInput.value = me.email || '';
 
     // reads the quantity box and returns a valid whole number, or null (and shows an error) when it's invalid
@@ -145,6 +147,7 @@
                 body: JSON.stringify({
                     product_id: product.id,
                     quantity: qty,
+                    phone: phoneInput.value.trim(), // NEW: Send the phone number
                     location: locationInput.value.trim(),
                     email: emailInput.value.trim() || null,
                 }),
@@ -153,11 +156,11 @@
             // turn an API error into a readable message (caught below)
             if (!res.ok) throw new Error(errorMessage(data, 'Could not start the payment.'));
 
-            // NEW: IntaSend sends the prompt directly. Show a clear message so they know to check their phone.
+            // IntaSend sends the prompt directly. Show a clear message so they know to check their phone.
             say('✅ Prompt sent! Check your phone and enter your M-Pesa PIN.', true);
             setBtn(btn, 'Prompt Sent!');
             
-            // NEW: Redirect to the dashboard after 3.5 seconds so they can see the order update
+            // Redirect to the dashboard after 3.5 seconds so they can see the order update
             setTimeout(() => {
                 window.location.href = 'customer-dashboard.html';
             }, 3500);
