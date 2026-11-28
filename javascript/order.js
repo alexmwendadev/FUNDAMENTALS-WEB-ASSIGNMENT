@@ -1,7 +1,6 @@
 // CHECKOUT: pick a quantity, then trigger the M-Pesa prompt.
-// the whole page logic is wrapped in one function that runs immediately, so my variables don't leak into other scripts
 (async function () {
-    // the login token saved by the login page; no token means they aren't logged in
+    // the login token saved by the login page
     const token = localStorage.getItem('shamba_token');
     // send them to the login page and stop this script
     if (!token) { window.location.href = 'login.html'; return; }
@@ -13,17 +12,25 @@
     // no product chosen: back to the shop
     if (!productId) { window.location.href = 'products.html'; return; }
 
-    // grab the page elements once: summary text, form, quantity box, error text, total, location, email, pay button and message line
+    // grab the page elements
     const summary = document.getElementById('product-summary');
     const form = document.getElementById('checkout-form');
     const qtyInput = document.getElementById('order-qty');
     const qtyError = document.getElementById('qty-error');
     const totalEl = document.getElementById('order-total');
-    const phoneInput = document.getElementById('phone'); // NEW
+    const phoneInput = document.getElementById('phone');
     const locationInput = document.getElementById('location');
     const emailInput = document.getElementById('email');
     const btn = document.getElementById('pay-btn');
     const msg = document.getElementById('checkout-msg');
+    
+    // elements for the new status UI
+    const formContainer = document.getElementById('checkout-form-container');
+    const statusContainer = document.getElementById('payment-status-container');
+    const statusIcon = document.getElementById('status-icon');
+    const statusTitle = document.getElementById('status-title');
+    const statusText = document.getElementById('status-text');
+    const statusActions = document.getElementById('status-actions');
 
     // shows a green (ok) or red (error) message under the form
     function say(text, ok) {
@@ -33,26 +40,21 @@
 
     // product = what is being bought, me = the logged-in user
     let product, me;
-    // load the product and the user at the same time (faster than one after the other)
     try {
         const [pRes, meRes] = await Promise.all([
             fetch(`${API_BASE}/api/products/${encodeURIComponent(productId)}`),
             fetch(`${API_BASE}/api/me`, { headers: authHeaders }),
         ]);
-        // token expired or invalid: clear it and log in again
         if (meRes.status === 401) { clearSession(); window.location.href = 'login.html'; return; }
-        // the product was deleted: tell them and go back to the shop
         if (!pRes.ok) { say('That product is no longer available. Taking you back to the shop...', false); setTimeout(() => { window.location.href = 'products.html'; }, 2000); return; }
         product = await pRes.json();
         me = await meRes.json();
-    // network error: the server can't be reached
     } catch {
         summary.textContent = 'Cannot connect to the backend. Is uvicorn running?';
         btn.disabled = true;
         return;
     }
 
-    // farmers sell, they can't buy (the server blocks this too)
     if (me.role === 'farmer') {
         say("Farmers can't place orders. Log in with a customer account to buy.", false);
         btn.disabled = true;
@@ -60,9 +62,7 @@
         return;
     }
     
-    // sold out: switch ordering off
     if (product.stock <= 0) {
-        // e.g. 'Tomatoes · KES 90 / kg · by mary'
         summary.textContent = `${product.item_name} is out of stock.`;
         btn.disabled = true;
         qtyInput.disabled = true;
@@ -70,32 +70,24 @@
     }
 
     summary.textContent = `${product.item_name} · ${formatKES(product.unit_price)} / ${product.unit} · by ${product.farmer_username || 'the farmer'}`;
-    // the quantity box allows 1 up to the stock available, and starts at 1
     qtyInput.min = 1;
     qtyInput.max = product.stock;
     qtyInput.value = 1;
     
-    // show the unit and how much is left next to the box
     document.getElementById('qty-unit').textContent = product.unit;
     document.getElementById('qty-hint').textContent = `${product.stock} ${product.unit} available`;
     
-    // pre-fill their saved phone number and email if the account has them
     phoneInput.value = me.phone || '';
     emailInput.value = me.email || '';
 
-    // reads the quantity box and returns a valid whole number, or null (and shows an error) when it's invalid
     function currentQty() {
         const n = parseInt(qtyInput.value, 10);
-        
-        // asking for more than is in stock
         if (n > product.stock) {
             qtyError.textContent = `Only ${product.stock} ${product.unit} available in stock!`;
             qtyError.className = 'feedback error';
             qtyError.style.display = 'block';
             return null;
         }
-        
-        // valid: clear any error and return the number
         if (Number.isInteger(n) && n >= 1 && n <= product.stock) {
             qtyError.textContent = '';
             qtyError.style.display = 'none';
@@ -104,68 +96,112 @@
         return null;
     }
     
-    // recalculates price x quantity and shows it (a dash when the quantity is invalid)
     function updateTotal() {
         const qty = currentQty();
         totalEl.textContent = qty ? formatKES(product.unit_price * qty) : '—';
     }
-    
-    // update the total every time the quantity changes
     qtyInput.addEventListener('input', updateTotal);
-    // and once now for the starting value
     updateTotal(); 
 
-    // if the buyer presses Back from the payment page the browser may restore this page frozen, so re-enable the button
-    window.addEventListener('pageshow', (e) => {
-        if (e.persisted) { resetBtn(btn); }
-    });
+    // Helper to build action buttons dynamically
+    function createActionBtn(label, href, cls) {
+        const a = document.createElement('a');
+        a.href = href;
+        a.className = 'btn ' + cls;
+        a.textContent = label;
+        return a;
+    }
 
     // runs when the buyer presses the pay button
     form.addEventListener('submit', async (e) => {
-        // stop the browser's normal form submit (I send it myself with fetch)
         e.preventDefault();
         msg.className = 'feedback';
         msg.textContent = '';
 
-        // the validated quantity
         const qty = currentQty();
-        // invalid quantity: put the cursor back in the box
-        if (!qty) { 
-            qtyInput.focus();
-            return; 
-        }
+        if (!qty) { qtyInput.focus(); return; }
 
-        // disable the button so they can't click twice
-        setBtn(btn, 'Preparing payment...');
+        setBtn(btn, 'Sending prompt...');
 
         try {
-            // ask the backend to create the order and trigger the IntaSend STK Push
+            // 1. Ask the backend to create the order and trigger the STK Push
             const res = await fetch(`${API_BASE}/api/checkout`, {
                 method: 'POST',
                 headers: { ...authHeaders, 'Content-Type': 'application/json' },
-                // only ids and what the buyer typed are sent; the price is looked up on the server so it can't be tampered with
                 body: JSON.stringify({
                     product_id: product.id,
                     quantity: qty,
-                    phone: phoneInput.value.trim(), // NEW: Send the phone number
+                    phone: phoneInput.value.trim(),
                     location: locationInput.value.trim(),
                     email: emailInput.value.trim() || null,
                 }),
             });
             const data = await res.json();
-            // turn an API error into a readable message (caught below)
             if (!res.ok) throw new Error(errorMessage(data, 'Could not start the payment.'));
 
-            // IntaSend sends the prompt directly. Show a clear message so they know to check their phone.
-            say('✅ Prompt sent! Check your phone and enter your M-Pesa PIN.', true);
-            setBtn(btn, 'Prompt Sent!');
+            // 2. Switch UI to the waiting state
+            formContainer.style.display = 'none';
+            statusContainer.style.display = 'block';
+            statusTitle.textContent = 'Check your phone';
+            statusText.textContent = `We sent an M-Pesa prompt to ${phoneInput.value}. Please enter your PIN to complete the order.`;
+
+            // 3. Start polling the backend to check if they entered the PIN
+            let checkCount = 0;
+            const maxChecks = 20; // 20 * 3s = 60 seconds timeout
             
-            // Redirect to the dashboard after 3.5 seconds so they can see the order update
-            setTimeout(() => {
-                window.location.href = 'customer-dashboard.html';
-            }, 3500);
-            
-        // show the problem and let them try again
+            const pollInterval = setInterval(async () => {
+                checkCount++;
+                
+                try {
+                    // Check the status of this specific order
+                    const vRes = await fetch(`${API_BASE}/api/orders/${data.order_id}/verify`, {
+                        method: 'POST',
+                        headers: authHeaders
+                    });
+                    
+                    if (vRes.ok) {
+                        const vData = await vRes.json();
+                        
+                        // Payment succeeded!
+                        if (vData.order.status === 'paid' || vData.order.status === 'delivered') {
+                            clearInterval(pollInterval);
+                            statusIcon.className = 'status-icon ok';
+                            statusIcon.textContent = '✓';
+                            statusTitle.textContent = 'Payment Received!';
+                            statusText.textContent = 'Thank you! The farmer has been notified and will arrange delivery.';
+                            statusActions.append(
+                                createActionBtn('View My Orders', 'customer-dashboard.html', 'main'),
+                                createActionBtn('Keep Shopping', 'products.html', 'alt')
+                            );
+                            return;
+                        }
+                        
+                        // Payment failed (e.g. they cancelled the prompt)
+                        if (vData.payment_status === 'failed') {
+                            clearInterval(pollInterval);
+                            statusIcon.className = 'status-icon bad';
+                            statusIcon.textContent = '!';
+                            statusTitle.textContent = 'Payment Failed';
+                            statusText.textContent = 'You have not been charged. Your order is saved, you can try again.';
+                            statusActions.append(createActionBtn('Go to My Orders', 'customer-dashboard.html', 'main'));
+                            return;
+                        }
+                    }
+                } catch (err) {
+                    // Ignore network blips during polling
+                }
+
+                // If it takes too long (60 seconds)
+                if (checkCount >= maxChecks) {
+                    clearInterval(pollInterval);
+                    statusIcon.className = 'status-icon bad';
+                    statusIcon.textContent = '?';
+                    statusTitle.textContent = 'Still Waiting...';
+                    statusText.textContent = "We haven't received confirmation yet. Check your dashboard to see if the payment went through.";
+                    statusActions.append(createActionBtn('Go to My Orders', 'customer-dashboard.html', 'main'));
+                }
+            }, 3000); // Check every 3 seconds
+
         } catch (error) {
             say(error.message, false);
             resetBtn(btn);
