@@ -336,13 +336,14 @@ def _start_payment(db, order, user, email=None):
     db.commit()
     db.refresh(payment)
 
-    pesapal_phone = order.phone or user.phone or "254712345678"
-    customer_email = user.email or email or config.PESAPAL_FALLBACK_EMAIL
+    customer_phone = order.phone or user.phone or "254712345678"
+    # FIXED: Hardcoded fallback email instead of the deleted config variable
+    customer_email = user.email or email or "customer@example.com"
 
     try:
         # Trigger IntaSend STK Push
         invoice_id = intasend_service.send_stk_push(
-            phone_number=pesapal_phone,
+            phone_number=customer_phone,
             amount=order.amount,
             narrative=f"{order.qty} x {order.product_name}",
             api_ref=payment.merchant_reference,
@@ -385,7 +386,6 @@ def checkout(req: schemas.CheckoutRequest, db: Session = Depends(get_db), curren
         raise HTTPException(status_code=400, detail="This product has no valid price yet. Please contact the farmer.")
     services.check_stock(req.quantity, product.stock)
 
-    # NEW: Use the phone number typed at checkout
     phone = services.normalize_kenyan_phone(req.phone)
     if not phone:
         raise HTTPException(status_code=400, detail="Enter a valid M-Pesa phone number, e.g. 0712345678")
