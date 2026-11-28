@@ -15,15 +15,12 @@ from fastapi.staticfiles import StaticFiles
 from jwt.exceptions import InvalidTokenError
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 
 # my own files
 import auth
 import config
 import models
-import intasend_service # <-- CHANGED
+import intasend_service
 import schemas
 import services
 import storage
@@ -34,6 +31,7 @@ from services import ServiceError
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("shamba")
 
+# 1. Create tables directly based on the updated models
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Shamba Fresh API")
@@ -327,7 +325,7 @@ def _own_order(db, order_id, user):
         raise HTTPException(status_code=404, detail="Order not found")
     return order
 
-# Changed: Returns a success message instead of a redirect URL
+# Updated: Trigger IntaSend STK Push and return a message
 def _start_payment(db, order, user, email=None):
     now = services.now_iso()
     payment = models.Payment(
@@ -341,6 +339,8 @@ def _start_payment(db, order, user, email=None):
     db.refresh(payment)
 
     pesapal_phone = order.phone or user.phone or "254712345678"
+    # IntaSend requires an email for receipts
+    customer_email = user.email or email or config.PESAPAL_FALLBACK_EMAIL
 
     try:
         # Trigger IntaSend STK Push
@@ -349,6 +349,7 @@ def _start_payment(db, order, user, email=None):
             amount=order.amount,
             narrative=f"{order.qty} x {order.product_name}",
             api_ref=payment.merchant_reference,
+            email=customer_email
         )
     except intasend_service.PaymentGatewayError:
         log.exception("Could not start payment for order %s", order.id)
@@ -366,7 +367,6 @@ def _start_payment(db, order, user, email=None):
 def _verify_payment(db, payment):
     if not payment.tracking_id or payment.status in services.SETTLED_STATES:
         return
-    # Ask IntaSend for the real status
     status_data = intasend_service.fetch_status(payment.tracking_id)
     services.settle_payment(db, payment, status_data)
 
@@ -446,7 +446,7 @@ def verify_order(order_id: int, db: Session = Depends(get_db), current_user: mod
         raise HTTPException(status_code=502, detail="We couldn't check the payment just now. Please try again shortly.")
     return _verify_response(db, order, None)
 
-# NEW: IntaSend Webhook
+# IntaSend Webhook
 @app.post("/api/intasend/webhook")
 async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
     data = await request.json()
@@ -460,14 +460,12 @@ async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
     if not invoice_id:
         return {"status": "ignored"}
 
-    # Find our payment record by the invoice_id
     payment = db.query(models.Payment).filter(models.Payment.tracking_id == invoice_id).first()
     if not payment:
         log.warning("Webhook for unknown invoice: %s", invoice_id)
         return {"status": "ignored"}
 
     try:
-        # We pass the webhook data directly to our settlement function
         services.settle_payment(db, payment, data)
     except Exception as e:
         log.error(f"Failed to settle payment via webhook: {e}")
