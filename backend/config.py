@@ -9,12 +9,11 @@ from dotenv import load_dotenv
 load_dotenv()
 log = logging.getLogger("shamba")
 
-# Helper to clean environment variables (removes spaces and accidental quotes)
+# Helper to clean environment variables (removes spaces, newlines and accidental quotes)
 def _clean_env(name, default=""):
     val = os.getenv(name, default)
     if not val:
         return ""
-    # .strip() removes spaces, newlines, and tabs from both ends
     return str(val).strip().strip('"').strip("'")
 
 def _csv(value):
@@ -49,7 +48,6 @@ if FRONTEND_URL not in CORS_ORIGINS:
 # --- IntaSend Payment Gateway ---
 INTASEND_PUBLISHABLE_KEY = _clean_env("INTASEND_PUBLISHABLE_KEY")
 INTASEND_SECRET_KEY = _clean_env("INTASEND_SECRET_KEY")
-# Default to True to be safe; if it's not explicitly 'false', it stays in test mode
 INTASEND_TEST_MODE = _clean_env("INTASEND_TEST_MODE", "true").lower() != "false"
 INTASEND_WEBHOOK_CHALLENGE = _clean_env("INTASEND_WEBHOOK_CHALLENGE")
 
