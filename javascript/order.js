@@ -18,7 +18,7 @@
     const qtyInput = document.getElementById('order-qty');
     const qtyError = document.getElementById('qty-error');
     const totalEl = document.getElementById('order-total');
-    const phoneInput = document.getElementById('phone'); // <-- BACK
+    const phoneInput = document.getElementById('phone');
     const locationInput = document.getElementById('location');
     const emailInput = document.getElementById('email');
     const btn = document.getElementById('pay-btn');
@@ -132,7 +132,7 @@
                 body: JSON.stringify({
                     product_id: product.id,
                     quantity: qty,
-                    phone: phoneInput.value.trim(), // <-- BACK
+                    phone: phoneInput.value.trim(),
                     location: locationInput.value.trim(),
                     email: emailInput.value.trim() || null,
                 }),

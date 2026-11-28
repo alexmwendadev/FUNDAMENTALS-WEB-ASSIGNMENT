@@ -386,8 +386,9 @@ def checkout(req: schemas.CheckoutRequest, db: Session = Depends(get_db), curren
         raise HTTPException(status_code=400, detail="This product has no valid price yet. Please contact the farmer.")
     services.check_stock(req.quantity, product.stock)
 
-    # Use the phone number typed at checkout
-    phone = services.normalize_kenyan_phone(req.phone)
+    # Fallback logic: use the typed number, or their saved profile number
+    raw_phone = req.phone or current_user.phone
+    phone = services.normalize_kenyan_phone(raw_phone)
     if not phone:
         raise HTTPException(status_code=400, detail="Enter a valid M-Pesa phone number, e.g. 0712345678")
 
@@ -448,7 +449,6 @@ def verify_order(order_id: int, db: Session = Depends(get_db), current_user: mod
         raise HTTPException(status_code=502, detail="We couldn't check the payment just now. Please try again shortly.")
     return _verify_response(db, order, None)
 
-# IntaSend Webhook
 @app.post("/api/intasend/webhook")
 async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
     data = await request.json()
