@@ -1,18 +1,12 @@
 // CHECKOUT: pick a quantity, then trigger the M-Pesa prompt.
 (async function () {
-    // the login token saved by the login page
     const token = localStorage.getItem('shamba_token');
-    // send them to the login page and stop this script
     if (!token) { window.location.href = 'login.html'; return; }
-    // the header that proves who the buyer is on every API call
     const authHeaders = { 'Authorization': `Bearer ${token}` };
 
-    // the product id comes from the address, e.g. order.html?product=5
     const productId = new URLSearchParams(window.location.search).get('product');
-    // no product chosen: back to the shop
     if (!productId) { window.location.href = 'products.html'; return; }
 
-    // grab the page elements
     const summary = document.getElementById('product-summary');
     const form = document.getElementById('checkout-form');
     const qtyInput = document.getElementById('order-qty');
@@ -23,22 +17,12 @@
     const emailInput = document.getElementById('email');
     const btn = document.getElementById('pay-btn');
     const msg = document.getElementById('checkout-msg');
-    
-    // elements for the new status UI
-    const formContainer = document.getElementById('checkout-form-container');
-    const statusContainer = document.getElementById('payment-status-container');
-    const statusIcon = document.getElementById('status-icon');
-    const statusTitle = document.getElementById('status-title');
-    const statusText = document.getElementById('status-text');
-    const statusActions = document.getElementById('status-actions');
 
-    // shows a green (ok) or red (error) message under the form
     function say(text, ok) {
         msg.textContent = text;
         msg.className = 'feedback ' + (ok ? 'success' : 'error');
     }
 
-    // product = what is being bought, me = the logged-in user
     let product, me;
     try {
         const [pRes, meRes] = await Promise.all([
@@ -103,13 +87,9 @@
     qtyInput.addEventListener('input', updateTotal);
     updateTotal(); 
 
-    function createActionBtn(label, href, cls) {
-        const a = document.createElement('a');
-        a.href = href;
-        a.className = 'btn ' + cls;
-        a.textContent = label;
-        return a;
-    }
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted) { resetBtn(btn); }
+    });
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -117,9 +97,12 @@
         msg.textContent = '';
 
         const qty = currentQty();
-        if (!qty) { qtyInput.focus(); return; }
+        if (!qty) { 
+            qtyInput.focus();
+            return; 
+        }
 
-        setBtn(btn, 'Sending prompt...');
+        setBtn(btn, 'Preparing payment...');
 
         try {
             const res = await fetch(`${API_BASE}/api/checkout`, {
@@ -134,66 +117,16 @@
                 }),
             });
             const data = await res.json();
+            if (!res.ok) throw new Error(errorMessage(data, 'Could not start the payment.'));
+
+            say('✅ Prompt sent! Check your phone and enter your M-Pesa PIN.', true);
+            setBtn(btn, 'Prompt Sent!');
             
-            if (!res.ok) {
-                console.error("Checkout Error:", data);
-                throw new Error(errorMessage(data, 'Could not start the payment.'));
-            }
-
-            formContainer.style.display = 'none';
-            statusContainer.style.display = 'block';
-            statusTitle.textContent = 'Check your phone';
-            statusText.textContent = `We sent an M-Pesa prompt to ${phoneInput.value}. Please enter your PIN to complete the order.`;
-
-            let checkCount = 0;
-            const maxChecks = 20;
+            // Redirect to the dashboard after 3.5 seconds so they can see the order update
+            setTimeout(() => {
+                window.location.href = 'customer-dashboard.html';
+            }, 3500);
             
-            const pollInterval = setInterval(async () => {
-                checkCount++;
-                try {
-                    const vRes = await fetch(`${API_BASE}/api/orders/${data.order_id}/verify`, {
-                        method: 'POST',
-                        headers: authHeaders
-                    });
-                    
-                    if (vRes.ok) {
-                        const vData = await vRes.json();
-                        
-                        if (vData.order.status === 'paid' || vData.order.status === 'delivered') {
-                            clearInterval(pollInterval);
-                            statusIcon.className = 'status-icon ok';
-                            statusIcon.textContent = '✓';
-                            statusTitle.textContent = 'Payment Received!';
-                            statusText.textContent = 'Thank you! The farmer has been notified and will arrange delivery.';
-                            statusActions.append(
-                                createActionBtn('View My Orders', 'customer-dashboard.html', 'main'),
-                                createActionBtn('Keep Shopping', 'products.html', 'alt')
-                            );
-                            return;
-                        }
-                        
-                        if (vData.payment_status === 'failed') {
-                            clearInterval(pollInterval);
-                            statusIcon.className = 'status-icon bad';
-                            statusIcon.textContent = '!';
-                            statusTitle.textContent = 'Payment Failed';
-                            statusText.textContent = 'You have not been charged. Your order is saved, you can try again.';
-                            statusActions.append(createActionBtn('Go to My Orders', 'customer-dashboard.html', 'main'));
-                            return;
-                        }
-                    }
-                } catch (err) {}
-
-                if (checkCount >= maxChecks) {
-                    clearInterval(pollInterval);
-                    statusIcon.className = 'status-icon bad';
-                    statusIcon.textContent = '?';
-                    statusTitle.textContent = 'Still Waiting...';
-                    statusText.textContent = "We haven't received confirmation yet. Check your dashboard to see if the payment went through.";
-                    statusActions.append(createActionBtn('Go to My Orders', 'customer-dashboard.html', 'main'));
-                }
-            }, 3000);
-
         } catch (error) {
             say(error.message, false);
             resetBtn(btn);

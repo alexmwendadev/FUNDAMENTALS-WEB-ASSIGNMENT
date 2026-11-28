@@ -16,7 +16,6 @@ from jwt.exceptions import InvalidTokenError
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-# my own files
 import auth
 import config
 import models
@@ -142,7 +141,6 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 def forgot_password(req: schemas.ForgotPasswordRequest, db: Session = Depends(get_db)):
     email = req.email.strip().lower()
     users = db.query(models.User).filter(func.lower(models.User.email) == email).all()
-    log.info("Reset requested: email matched these accounts: %s", [u.username for u in users])
     if not users:
         return {"message": "If that email exists, a reset link was sent."}
 
@@ -178,14 +176,7 @@ def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_
         user.reset_token_expires = None
         db.add(user)
 
-    try:
-        db.commit()
-        log.info("Password reset successfully saved for accounts: %s", [u.username for u in users])
-    except Exception as e:
-        db.rollback()
-        log.error(f"Failed to save new password: {e}")
-        raise HTTPException(status_code=500, detail="Could not update password in database.")
-
+    db.commit()
     return {"message": "Password updated successfully"}
 
 @app.get("/api/me", response_model=schemas.UserResponse)
@@ -336,14 +327,12 @@ def _start_payment(db, order, user, email=None):
     db.commit()
     db.refresh(payment)
 
-    customer_phone = order.phone or user.phone or "254712345678"
-    # FIXED: Hardcoded fallback email instead of the deleted config variable
-    customer_email = user.email or email or "customer@example.com"
+    pesapal_phone = order.phone or user.phone or "254712345678"
+    customer_email = user.email or email or config.PESAPAL_FALLBACK_EMAIL
 
     try:
-        # Trigger IntaSend STK Push
         invoice_id = intasend_service.send_stk_push(
-            phone_number=customer_phone,
+            phone_number=pesapal_phone,
             amount=order.amount,
             narrative=f"{order.qty} x {order.product_name}",
             api_ref=payment.merchant_reference,
@@ -450,9 +439,7 @@ def verify_order(order_id: int, db: Session = Depends(get_db), current_user: mod
 @app.post("/api/intasend/webhook")
 async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
     data = await request.json()
-    
     if data.get("challenge") != config.INTASEND_WEBHOOK_CHALLENGE:
-        log.warning("IntaSend webhook received with invalid challenge")
         raise HTTPException(status_code=403, detail="Invalid challenge")
 
     invoice_id = data.get("invoice_id")
@@ -461,7 +448,6 @@ async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
 
     payment = db.query(models.Payment).filter(models.Payment.tracking_id == invoice_id).first()
     if not payment:
-        log.warning("Webhook for unknown invoice: %s", invoice_id)
         return {"status": "ignored"}
 
     try:

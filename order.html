@@ -9,18 +9,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="icon" type="image/jpeg" href="assets/images/shambafreshlogo.jpg">
   <link rel="stylesheet" href="css/style.css">
-  <style>
-    /* Inline styles for the new payment status UI */
-    .status-card { text-align: center; padding: 20px 0; }
-    .status-icon { width: 80px; height: 80px; margin: 0 auto 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-weight: 800; color: #fff; }
-    .status-icon.wait { background: #b8a04a; animation: pulse 1.4s ease-in-out infinite; }
-    .status-icon.ok { background: var(--leaf); }
-    .status-icon.bad { background: #c0392b; }
-    @keyframes pulse { 50% { opacity: .55; } }
-    .status-title { font-family: var(--head); font-size: 1.8rem; color: var(--soil); margin-bottom: 10px; }
-    .status-text { color: #666; margin-bottom: 24px; font-size: 1rem; }
-    .status-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
-  </style>
 </head>
 <body class="auth-body">
   <a href="products.html" class="back-home">← Back to Products</a>
@@ -33,57 +21,42 @@
     </div>
     <div class="auth-right signup-mode">
       <div class="auth-form-container">
-        
-        <!-- THE CHECKOUT FORM -->
-        <div id="checkout-form-container">
-          <h2>Checkout</h2>
-          <p class="subtitle" id="product-summary">Loading...</p>
+        <h2>Checkout</h2>
+        <p class="subtitle" id="product-summary">Loading...</p>
 
-          <form id="checkout-form">
-            <div class="input-group">
-              <label for="order-qty">Quantity (<span id="qty-unit">kg</span>)</label>
-              <input type="number" id="order-qty" min="1" step="1" value="1" required>
-              <small id="qty-error" class="feedback"></small>
-              <small class="hint" id="qty-hint"></small>
-            </div>
-            
-            <div class="order-total-row" style="background: var(--sage); border: 2px dashed var(--leaf); padding: 16px; border-radius: 8px; margin: 20px 0; display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 1.1rem; font-weight: 600; color: var(--leaf);">Total to Pay:</span>
-              <strong id="order-total" style="font-size: 1.8rem; color: var(--leaf); font-family: var(--head);">—</strong>
-            </div>
-
-            <div class="input-group">
-              <label for="phone">M-Pesa Phone Number</label>
-              <input type="tel" id="phone" placeholder="0712 345 678" required>
-              <small class="hint">The prompt will be sent to this number.</small>
-            </div>
-
-            <div class="input-group">
-              <label for="email">Email Address</label>
-              <input type="email" id="email" placeholder="you@example.com" required>
-              <small class="hint">Your payment receipt is sent here.</small>
-            </div>
-            
-            <div class="input-group">
-              <label for="location">Delivery Location</label>
-              <input type="text" id="location" placeholder="e.g. Thika Road, Nairobi" required>
-            </div>
-            
-            <button type="submit" class="btn main auth-submit" id="pay-btn">Continue to payment</button>
-            <small id="checkout-msg" class="feedback" role="status" style="text-align:center; margin-top:10px;"></small>
-          </form>
-        </div>
-
-        <!-- THE PAYMENT STATUS UI (Hidden by default) -->
-        <div id="payment-status-container" style="display: none;">
-          <div class="status-card">
-            <div id="status-icon" class="status-icon wait">…</div>
-            <h2 id="status-title" class="status-title">Check your phone</h2>
-            <p id="status-text" class="status-text">We sent an M-Pesa prompt to your phone. Please enter your PIN to complete the order.</p>
-            <div id="status-actions" class="status-actions"></div>
+        <form id="checkout-form">
+          <div class="input-group">
+            <label for="order-qty">Quantity (<span id="qty-unit">kg</span>)</label>
+            <input type="number" id="order-qty" min="1" step="1" value="1" required>
+            <small id="qty-error" class="feedback"></small>
+            <small class="hint" id="qty-hint"></small>
           </div>
-        </div>
+          
+          <div class="order-total-row" style="background: var(--sage); border: 2px dashed var(--leaf); padding: 16px; border-radius: 8px; margin: 20px 0; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 1.1rem; font-weight: 600; color: var(--leaf);">Total to Pay:</span>
+            <strong id="order-total" style="font-size: 1.8rem; color: var(--leaf); font-family: var(--head);">—</strong>
+          </div>
 
+          <div class="input-group">
+            <label for="phone">M-Pesa Phone Number</label>
+            <input type="tel" id="phone" placeholder="0712 345 678" required>
+            <small class="hint">The prompt will be sent to this number.</small>
+          </div>
+
+          <div class="input-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" placeholder="you@example.com" required>
+            <small class="hint">Your payment receipt is sent here.</small>
+          </div>
+          
+          <div class="input-group">
+            <label for="location">Delivery Location</label>
+            <input type="text" id="location" placeholder="e.g. Thika Road, Nairobi" required>
+          </div>
+          
+          <button type="submit" class="btn main auth-submit" id="pay-btn">Continue to payment</button>
+          <small id="checkout-msg" class="feedback" role="status" style="text-align:center; margin-top:10px;"></small>
+        </form>
       </div>
     </div>
   </div>

@@ -1,4 +1,3 @@
-# Optional means 'can be missing / None'
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -56,7 +55,7 @@ class ProductResponse(BaseModel):
 class CheckoutRequest(BaseModel):
     product_id: int
     quantity: int = Field(ge=1, le=10000)
-    phone: str = Field(min_length=10, max_length=15)  # NEW: The M-Pesa number
+    phone: str = Field(min_length=10, max_length=15)  # The M-Pesa number
     location: str = Field(min_length=3, max_length=200)
     email: Optional[str] = Field(default=None, max_length=254)
 

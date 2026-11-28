@@ -1,5 +1,4 @@
-"""Central settings. Everything that differs between my laptop and the
-live server comes from environment variables (see .env.example)."""
+"""Central settings."""
 import logging
 import os
 import secrets
@@ -9,7 +8,6 @@ from dotenv import load_dotenv
 load_dotenv()
 log = logging.getLogger("shamba")
 
-# Helper to clean environment variables (removes spaces, newlines and accidental quotes)
 def _clean_env(name, default=""):
     val = os.getenv(name, default)
     if not val:
@@ -28,7 +26,6 @@ def _load_secret_key():
         return path.read_text().strip()
     key = secrets.token_urlsafe(48)
     path.write_text(key)
-    log.warning("SECRET_KEY is not set. Generated one and saved it to .secret_key.")
     return key
 
 SECRET_KEY = _load_secret_key()
@@ -47,19 +44,17 @@ if FRONTEND_URL not in CORS_ORIGINS:
 # --- IntaSend Payment Gateway ---
 INTASEND_PUBLISHABLE_KEY = _clean_env("INTASEND_PUBLISHABLE_KEY")
 INTASEND_SECRET_KEY = _clean_env("INTASEND_SECRET_KEY")
-# Default to True to be safe; if it's not explicitly 'false', it stays in test mode
 INTASEND_TEST_MODE = _clean_env("INTASEND_TEST_MODE", "true").lower() != "false"
 INTASEND_WEBHOOK_CHALLENGE = _clean_env("INTASEND_WEBHOOK_CHALLENGE")
 
-# Safety check: Log a warning if live keys are detected while in test mode
-if INTASEND_TEST_MODE and "live" in INTASEND_SECRET_KEY.lower():
-    log.warning("⚠️ SECURITY ALERT: You are using LIVE IntaSend keys in TEST mode.")
+# --- THIS WAS THE CAUSE OF THE CRASH ---
+# main.py still needs this for a fallback email if the user doesn't have one
+PESAPAL_FALLBACK_EMAIL = _clean_env("PESAPAL_FALLBACK_EMAIL", "customer@example.com")
 
 # --- Brevo Email Configuration ---
 BREVO_API_KEY = _clean_env("BREVO_API_KEY")
 BREVO_SENDER_EMAIL = _clean_env("BREVO_SENDER_EMAIL", "noreply@shambafresh.com")
 
-# folder for images saved locally
 UPLOAD_DIR = _clean_env("UPLOAD_DIR", "uploads")
 CLOUDINARY_URL = _clean_env("CLOUDINARY_URL")
 MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024
