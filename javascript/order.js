@@ -1,4 +1,4 @@
-// CHECKOUT: pick a quantity, then continue to Pesapal's secure payment page.
+// CHECKOUT: pick a quantity, then trigger the M-Pesa prompt.
 // the whole page logic is wrapped in one function that runs immediately, so my variables don't leak into other scripts
 (async function () {
     // the login token saved by the login page; no token means they aren't logged in
@@ -137,7 +137,7 @@
         setBtn(btn, 'Preparing payment...');
 
         try {
-            // ask the backend to create the order and start the Pesapal payment
+            // ask the backend to create the order and trigger the IntaSend STK Push
             const res = await fetch(`${API_BASE}/api/checkout`, {
                 method: 'POST',
                 headers: { ...authHeaders, 'Content-Type': 'application/json' },
@@ -153,10 +153,15 @@
             // turn an API error into a readable message (caught below)
             if (!res.ok) throw new Error(errorMessage(data, 'Could not start the payment.'));
 
-            say('Taking you to the secure payment page…', true);
-            setBtn(btn, 'Redirecting...');
-            // go to Pesapal's secure page to pay
-            window.location.href = data.redirect_url;
+            // NEW: IntaSend sends the prompt directly. Show a clear message so they know to check their phone.
+            say('✅ Prompt sent! Check your phone and enter your M-Pesa PIN.', true);
+            setBtn(btn, 'Prompt Sent!');
+            
+            // NEW: Redirect to the dashboard after 3.5 seconds so they can see the order update
+            setTimeout(() => {
+                window.location.href = 'customer-dashboard.html';
+            }, 3500);
+            
         // show the problem and let them try again
         } catch (error) {
             say(error.message, false);

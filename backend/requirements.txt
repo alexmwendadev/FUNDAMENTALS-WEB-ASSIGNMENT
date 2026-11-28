@@ -2,7 +2,7 @@
 fastapi
 uvicorn[standard]
 
-# database toolkit (ORM)
+# database toolkit (ORM) to turn Python classes into database tables
 sqlalchemy
 
 # data validation (version 2 is needed by schemas.py)
@@ -17,15 +17,18 @@ passlib[argon2]
 # lets FastAPI read form uploads (images)
 python-multipart
 
-# reads the .env file
+# reads the .env file so secrets stay out of the code
 python-dotenv
 
-# Pesapal payments SDK
-pesapal-python
+# IntaSend payments SDK (replaced pesapal-python)
+intasend-python
 
-# HTTP calls (used for Cloudinary uploads, Brevo emails, and Pesapal API)
+# HTTP calls (used for Cloudinary uploads, Brevo emails, and API calls)
 requests
 
-# only needed when DATABASE_URL points at PostgreSQL (Neon, Supabase, Render...)
+# PostgreSQL database drivers (needed when DATABASE_URL points at Neon, Supabase, Render...)
 psycopg2-binary
 psycopg[binary]
+
+# rate limiting for endpoints like forgot-password and login to stop spamming
+slowapi
