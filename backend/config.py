@@ -39,7 +39,6 @@ if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
 
 FRONTEND_URL = _clean_env("FRONTEND_URL", "http://localhost:8000").rstrip("/")
-PUBLIC_BASE_URL = _clean_env("PESAPAL_PUBLIC_BASE_URL", "").rstrip("/")
 
 CORS_ORIGINS = _csv(_clean_env("CORS_ORIGINS", "")) or ["http://localhost:8000", "http://127.0.0.1:8000"]
 if FRONTEND_URL not in CORS_ORIGINS:
@@ -48,8 +47,13 @@ if FRONTEND_URL not in CORS_ORIGINS:
 # --- IntaSend Payment Gateway ---
 INTASEND_PUBLISHABLE_KEY = _clean_env("INTASEND_PUBLISHABLE_KEY")
 INTASEND_SECRET_KEY = _clean_env("INTASEND_SECRET_KEY")
+# Default to True to be safe; if it's not explicitly 'false', it stays in test mode
 INTASEND_TEST_MODE = _clean_env("INTASEND_TEST_MODE", "true").lower() != "false"
 INTASEND_WEBHOOK_CHALLENGE = _clean_env("INTASEND_WEBHOOK_CHALLENGE")
+
+# Safety check: Log a warning if live keys are detected while in test mode
+if INTASEND_TEST_MODE and "live" in INTASEND_SECRET_KEY.lower():
+    log.warning("⚠️ SECURITY ALERT: You are using LIVE IntaSend keys in TEST mode.")
 
 # --- Brevo Email Configuration ---
 BREVO_API_KEY = _clean_env("BREVO_API_KEY")

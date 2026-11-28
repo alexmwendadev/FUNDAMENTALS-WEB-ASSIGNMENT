@@ -159,7 +159,6 @@ def evaluate_status(payment, status):
             
     return outcome
 
-# applies the real payment result to my database: updates the payment, the order and the stock
 def settle_payment(db, payment, status):
     outcome = evaluate_status(payment, status)
 
