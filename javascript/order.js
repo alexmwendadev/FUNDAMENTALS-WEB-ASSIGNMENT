@@ -18,7 +18,7 @@
     const qtyInput = document.getElementById('order-qty');
     const qtyError = document.getElementById('qty-error');
     const totalEl = document.getElementById('order-total');
-    const phoneInput = document.getElementById('phone');
+    const phoneInput = document.getElementById('phone'); // <-- BACK
     const locationInput = document.getElementById('location');
     const emailInput = document.getElementById('email');
     const btn = document.getElementById('pay-btn');
@@ -77,6 +77,7 @@
     document.getElementById('qty-unit').textContent = product.unit;
     document.getElementById('qty-hint').textContent = `${product.stock} ${product.unit} available`;
     
+    // Pre-fill the phone if they have one saved
     phoneInput.value = me.phone || '';
     emailInput.value = me.email || '';
 
@@ -124,28 +125,32 @@
         setBtn(btn, 'Sending prompt...');
 
         try {
-            // 1. Ask the backend to create the order and trigger the STK Push
+            // Send the phone number to the backend
             const res = await fetch(`${API_BASE}/api/checkout`, {
                 method: 'POST',
                 headers: { ...authHeaders, 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     product_id: product.id,
                     quantity: qty,
-                    phone: phoneInput.value.trim(),
+                    phone: phoneInput.value.trim(), // <-- BACK
                     location: locationInput.value.trim(),
                     email: emailInput.value.trim() || null,
                 }),
             });
             const data = await res.json();
-            if (!res.ok) throw new Error(errorMessage(data, 'Could not start the payment.'));
+            
+            if (!res.ok) {
+                console.error("Checkout Error:", data);
+                throw new Error(errorMessage(data, 'Could not start the payment.'));
+            }
 
-            // 2. Switch UI to the waiting state
+            // Switch UI to the waiting state
             formContainer.style.display = 'none';
             statusContainer.style.display = 'block';
             statusTitle.textContent = 'Check your phone';
             statusText.textContent = `We sent an M-Pesa prompt to ${phoneInput.value}. Please enter your PIN to complete the order.`;
 
-            // 3. Start polling the backend to check if they entered the PIN
+            // Start polling the backend to check if they entered the PIN
             let checkCount = 0;
             const maxChecks = 20; // 20 * 3s = 60 seconds timeout
             
@@ -153,7 +158,6 @@
                 checkCount++;
                 
                 try {
-                    // Check the status of this specific order
                     const vRes = await fetch(`${API_BASE}/api/orders/${data.order_id}/verify`, {
                         method: 'POST',
                         headers: authHeaders
