@@ -1,0 +1,95 @@
+/* Checkout and payment-state presentation. */
+
+/* ============================================================
+   CHECKOUT, ORDER STATUS, PAYMENT FEEDBACK AND WAITING STATES
+   This module contains the original stylesheet rules for this responsibility.
+   Existing selectors and declarations are retained; comments document the implementation.
+   ============================================================ */
+
+/* ============================================================
+   PAYMENTS, CHECKOUT & ORDER STATUS
+   ============================================================ */
+/* Honour the HTML hidden attribute even when a component has another display declaration. */
+/* the 'hidden' attribute must beat any display style */
+[hidden] { display: none !important; }
+/* green message style */
+/* Use the primary brand colour for successful inline feedback. */
+.feedback.success { color: var(--leaf); display: block; }
+/* greyed-out look for a blocked button */
+/* Communicate disabled actions and prevent hover movement from implying that they remain interactive. */
+.btn:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* badge colour for refunded orders */
+/* Identify refunded orders with a distinct status treatment. */
+.status-refunded { background: #fde2e0; color: #a1281d; }
+/* the Pay now / Check payment buttons in the last column of the orders table */
+/* Keep multiple order/payment actions grouped and allow them to wrap in narrow table columns. */
+.table-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* message line above the customer's orders table */
+/* Reserve a message row above the orders table and remove its space when empty. */
+#orders-msg { display: block; margin: 0 0 12px; }
+#orders-msg:empty { display: none; }
+
+/* grey label on the photo when a product is sold out */
+/* Use a neutral badge treatment for products that are no longer available. */
+.availability-badge.out { background: #6b6b6b; color: #fff; }
+/* greyed-out Order button for sold out products */
+/* Make the order action visibly inactive when its product is sold out. */
+.product-card .order-btn:disabled { background: #e4e4e4; border-color: #ccc; color: #888; }
+
+/* the green 'Total' bar on the checkout page */
+/* Emphasise the checkout total as a separate summary row, with the amount receiving stronger typographic weight. */
+.order-total-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; margin-bottom: 18px; background: var(--sage); border-radius: 8px; font-size: 1.05rem; }
+.order-total-row strong { font-family: var(--head); font-size: 1.4rem; color: var(--leaf); }
+
+/* result page card */
+/* Centre the final payment/result panel and provide a consistent icon treatment for each outcome. */
+.result-card { text-align: center; }
+.result-card h2 { font-size: 1.8rem; }
+.result-card .subtitle { margin-bottom: 16px; }
+/* The result icon is a circular status indicator; modifier classes supply success, failure and waiting colours. */
+.result-icon { width: 72px; height: 72px; margin: 0 auto 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; font-weight: 800; color: #fff; }
+.result-icon.ok { background: var(--leaf); }
+.result-icon.bad { background: #c0392b; }
+.result-icon.wait { background: #b8a04a; animation: pulse 1.4s ease-in-out infinite; }
+/* Pulse the waiting indicator to signal an ongoing process without requiring additional text. */
+@keyframes pulse { 50% { opacity: .55; } }
+.result-detail { font-weight: 600; color: var(--soil); margin-bottom: 20px; overflow-wrap: anywhere; }
+.result-detail:empty { display: none; }
+.result-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+/* Disable the waiting pulse for visitors who request reduced motion. */
+@media (prefers-reduced-motion: reduce) { .result-icon.wait { animation: none; } }
+
+
+/* ============================================================
+   PAYMENT WAITING STATE (order.html)
+   ============================================================ */
+/* spinner shown while we poll IntaSend for confirmation */
+/* Animate a circular progress indicator while the application polls the payment provider for confirmation. */
+.payment-spinner {
+  width: 64px;
+  height: 64px;
+  border: 4px solid var(--sage);
+  border-top-color: var(--leaf);
+  border-radius: 50%;
+  margin: 20px auto;
+  animation: spin 0.9s linear infinite;
+}
+/* Rotate the spinner continuously; the reduced-motion rule below replaces this with a static state. */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+/* the "Order Confirmed" / "Payment Failed" / "Still Waiting" screens */
+/* Keep the headings of all payment outcome panels aligned with the same vertical spacing. */
+#state-waiting h2,
+#state-success h2,
+#state-failed h2,
+#state-timeout h2 {
+  margin-bottom: 10px;
+}
+/* respect reduced-motion users */
+/* Respect the operating-system reduced-motion preference and retain a visible static spinner. */
+@media (prefers-reduced-motion: reduce) {
+  .payment-spinner { animation: none; border-top-color: var(--sage); }
+}
+

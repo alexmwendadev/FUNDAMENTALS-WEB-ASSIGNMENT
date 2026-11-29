@@ -1,3 +1,4 @@
+# Database model definitions describing the records and relationships used by the application.
 # column types and helpers: Column = a table column, ForeignKey = link to another table, Numeric = exact decimal (for money)
 from sqlalchemy import Column, ForeignKey, Integer, Numeric, String
 # relationship lets Python objects reach related rows (user.products, order.payments)

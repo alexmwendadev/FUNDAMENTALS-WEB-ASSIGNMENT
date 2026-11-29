@@ -1,9 +1,11 @@
+# Payment-provider adapter that keeps IntaSend-specific operations separate from the API routes.
 import logging
 from intasend import APIService
 import config
 
 log = logging.getLogger("shamba")
 
+# Application-specific exception used to report payment-provider problems consistently to the route layer.
 class PaymentGatewayError(Exception):
     """IntaSend could not be reached, rejected the request, or isn't configured."""
 

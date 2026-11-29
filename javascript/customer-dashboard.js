@@ -1,3 +1,5 @@
+// Customer dashboard data loading, display, and actions.
+
 // CUSTOMER DASHBOARD: my orders, with pay / check-payment actions.
 // The Pay button no longer bounces the customer away: it waits for
 // confirmation in-page and updates the row when the payment clears.

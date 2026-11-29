@@ -1,3 +1,4 @@
+# Central application settings are read from environment variables, with safe development defaults where applicable.
 """Central settings."""
 import logging
 import os
@@ -8,15 +9,18 @@ from dotenv import load_dotenv
 load_dotenv()
 log = logging.getLogger("shamba")
 
+# Read a setting from the environment, apply its fallback if needed, and trim extra whitespace or surrounding quote characters.
 def _clean_env(name, default=""):
     val = os.getenv(name, default)
     if not val:
         return ""
     return str(val).strip().strip('"').strip("'")
 
+# Turn a comma-separated setting into a list of clean values.
 def _csv(value):
     return [v.strip().rstrip("/") for v in value.split(",") if v.strip()]
 
+# Use the configured key, reuse the local key file when present, or generate and save a new random signing key.
 def _load_secret_key():
     key = _clean_env("SECRET_KEY")
     if key:

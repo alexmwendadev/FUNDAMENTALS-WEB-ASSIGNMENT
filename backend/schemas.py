@@ -1,3 +1,4 @@
+# Request and response schemas that describe and validate data exchanged through the API.
 # Optional means 'can be missing / None'
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator

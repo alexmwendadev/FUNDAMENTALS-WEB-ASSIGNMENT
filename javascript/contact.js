@@ -1,3 +1,5 @@
+// Contact form submission and feedback to the visitor.
+
 // CONTACT FORM LOGIC (Connects to FastAPI Backend)
 // the contact form on contact.html
 const contactForm = document.getElementById('contact-form');

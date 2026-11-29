@@ -1,3 +1,5 @@
+// Product catalogue loading and product controls.
+
 // PRODUCTS LOGIC
 // page elements: the grid that holds the product cards, and the search / category / sort controls
 const productGrid = document.getElementById('product-grid');
@@ -9,6 +11,7 @@ const sortFilter = document.getElementById('sort-filter');
 let allProducts = []; 
 
 // fetches the product list once, then shows it
+// loadProducts is a reusable helper; its implementation below shows the exact steps it carries out.
 async function loadProducts() {
     // this script is also loaded on pages that have no grid
     if (!productGrid) return;
@@ -26,6 +29,7 @@ async function loadProducts() {
 }
 
 // filters by search and category, sorts, then redraws
+// applyFilters is a reusable helper; its implementation below shows the exact steps it carries out.
 function applyFilters() {
     // read the current controls (with defaults if a control isn't on the page)
     const searchTerm = searchInput ? searchInput.value.toLowerCase() : '';
@@ -54,6 +58,7 @@ if (categoryFilter) categoryFilter.addEventListener('change', applyFilters);
 if (sortFilter) sortFilter.addEventListener('change', applyFilters);
 
 // builds one card per product and puts it in the grid
+// renderProducts is a reusable helper; its implementation below shows the exact steps it carries out.
 function renderProducts(products) {
     // clear the old cards first
     productGrid.innerHTML = '';

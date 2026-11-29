@@ -1,3 +1,4 @@
+# Image upload and removal functions for local or cloud storage.
 """Saves uploaded images. Local disk by default; Cloudinary when CLOUDINARY_URL
 is set (needed on hosts whose disk is wiped on every restart)."""
 # standard library: hashlib for Cloudinary's signature, re for patterns, time for timestamps,
@@ -18,12 +19,14 @@ log = logging.getLogger("shamba")
 
 
 # raised when an image can't be saved; main.py shows the user a friendly message
+# Application-specific exception for image-storage failures.
 class StorageError(Exception):
     pass
 
 
 # ---------- local disk ----------
 # turns a stored '/uploads/...' address into a real file path on disk, or None if it isn't one of mine
+# Create the local storage path used for a saved image.
 def _local_path(url):
     # only addresses that start with /uploads/ are local files
     if not url or not url.startswith("/uploads/"):
@@ -37,6 +40,7 @@ def _local_path(url):
 
 
 # writes the image into uploads/<folder>/ and returns its address
+# Save an image to the configured local folder and return its location details.
 def _save_local(data, ext, folder):
     # e.g. uploads/products or uploads/avatars
     target_dir = Path(config.UPLOAD_DIR) / folder
@@ -52,6 +56,7 @@ def _save_local(data, ext, folder):
 
 # ---------- Cloudinary ----------
 # reads api key, secret and cloud name out of CLOUDINARY_URL (cloudinary://key:secret@cloud)
+# Prepare the Cloudinary service connection from configuration.
 def _cloudinary():
     # split the link into its parts
     parsed = urlparse(config.CLOUDINARY_URL)
@@ -60,6 +65,7 @@ def _cloudinary():
 
 
 # Cloudinary wants every request signed: sha1 of the sorted parameters plus the secret
+# Create the signature required for an authenticated Cloudinary operation.
 def _sign(params, secret):
     # key=value pairs in alphabetical order, joined with &, then the secret on the end
     to_sign = "&".join(f"{k}={params[k]}" for k in sorted(params)) + secret
@@ -68,6 +74,7 @@ def _sign(params, secret):
 
 
 # uploads the image to Cloudinary and returns its https link
+# Upload an image to Cloudinary and return the saved image location.
 def _save_cloudinary(data, ext, folder):
     # HTTP library, imported only when Cloudinary is actually used
     import requests
@@ -99,6 +106,7 @@ def _save_cloudinary(data, ext, folder):
 
 
 # works out Cloudinary's public id from an image link (needed to delete it)
+# Extract the Cloudinary public identifier from an image URL for later cleanup.
 def _cloudinary_public_id(url):
     # the part after /upload/ (and an optional v123456/ version), minus the file extension
     match = re.search(r"/upload/(?:v\d+/)?(.+)\.[A-Za-z0-9]+$", url)
@@ -107,6 +115,7 @@ def _cloudinary_public_id(url):
 
 
 # asks Cloudinary to delete an image
+# Request deletion of an image from Cloudinary using its public identifier.
 def _delete_cloudinary(url):
     # HTTP library
     import requests
@@ -130,6 +139,7 @@ def _delete_cloudinary(url):
 # ---------- public API ----------
 # the function main.py calls: stores the bytes and returns what to keep in the database.
 # Cloudinary when it is configured, otherwise local disk
+# Choose the configured storage provider, save the uploaded image, and return its location.
 def save_image(data, ext, folder):
     """Store the bytes and return the URL/path to keep in the database."""
     # Cloudinary is set up: use it
@@ -147,6 +157,7 @@ def save_image(data, ext, folder):
 
 
 # removes an image file; never raises, because a leftover file must not break the request that asked for the cleanup
+# Remove an image from the selected storage provider; cleanup problems should not interrupt the main request.
 def delete_image(url):
     """Best effort: a leftover file must never break the request that triggered the cleanup."""
     # nothing stored: nothing to delete

@@ -1,0 +1,86 @@
+/* Storefront and contact-page presentation rules. */
+
+/* ============================================================
+   PRODUCT CATALOGUE, CONTACT FORM AND MAP LAYOUT
+   This module contains the original stylesheet rules for this responsibility.
+   Existing selectors and declarations are retained; comments document the implementation.
+   ============================================================ */
+
+/* ============================================================
+   PRODUCTS PAGE
+   ============================================================ */
+/* Style the catalogue page heading and the surface containing the product collection. */
+.page-head { background: var(--sage); padding: 60px 24px; text-align: center; }
+.page-head h1 { color: var(--leaf) !important; font-size: clamp(2rem, 4vw, 3rem); margin-bottom: 10px; }
+.page-head p { color: var(--soil); font-size: 1.1rem; }
+.products-section { padding: 40px 24px; background: var(--milk); }
+
+/* Use an auto-fitting grid so product cards fill available width without requiring fixed column counts. */
+.product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+/* Each product card is a vertical flex container, allowing its action control to sit consistently at the bottom. */
+.product-card { background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); border: 1px solid rgba(0,0,0,.06); transition: box-shadow .15s, border-color .15s; display: flex; flex-direction: column; }
+.product-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.10); border-color: rgba(0,0,0,.14); }
+
+/* Reserve a square media area and use the image as a cover background behind availability labels. */
+.product-img { aspect-ratio: 1 / 1; background-size: cover; background-position: center; background-color: var(--sage); position: relative; }
+
+/* Overlay stock status on the lower edge of the product image without intercepting pointer input. */
+.availability-badge { position: absolute; bottom: 0; left: 0; width: max-content; background: rgba(0, 0, 0, 0.7); color: var(--maize); font-size: 0.75rem; font-weight: 700; padding: 5px 10px; border-top-right-radius: 6px; letter-spacing: 0.02em; line-height: 1.2; pointer-events: none; }
+.availability-badge.out { background: rgba(217, 48, 37, 0.9); color: white; }
+
+/* Stack product details and allow the price area to expand within the card. */
+.product-info { padding: 10px 10px 12px; display: flex; flex-direction: column; flex-grow: 1; }
+.product-info h3 { font-family: var(--body); color: var(--soil); font-size: 0.88rem; font-weight: 600; line-height: 1.3; margin-bottom: 2px; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.product-info .farmer { font-size: 0.72rem; color: #888; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.product-info .price { font-weight: 800; color: var(--leaf); font-size: 0.95rem; margin-bottom: 10px; flex-grow: 1; }
+
+/* Make the order action span the card width and use compact controls suitable for catalogue grids. */
+.product-card .order-btn { width: 100%; cursor: pointer; font-family: var(--body); padding: 7px 8px; font-size: 0.78rem; font-weight: 600; border-radius: 4px; border: 1px solid var(--leaf); box-shadow: none; background: var(--leaf); color: var(--milk); }
+.product-card .order-btn:hover { transform: none; box-shadow: none; background: var(--soil); border-color: var(--soil); }
+
+/* ============================================================
+   CONTACT PAGE & MAP
+   ============================================================ */
+/* Build the contact page as an information column beside a wider enquiry form. */
+.contact-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 40px; align-items: stretch; max-width: 1100px; margin: 0 auto 40px; }
+.page-head { padding: 40px 24px !important; }
+.page-head h1 { margin-bottom: 10px; }
+.page-head p { margin: 0; font-size: 1.1rem; }
+.products-section { padding: 20px 24px !important; }
+
+/* Keep contact headings and supporting copy aligned with the site typography and colour system. */
+.contact-info h2, .contact-form-container h2 { color: var(--leaf); font-family: var(--head); font-size: 1.6rem; margin-bottom: 8px; }
+.contact-info > p, .contact-form-container > p { color: #666; margin-bottom: 25px; font-size: 1rem; }
+
+/* Highlight the WhatsApp contact action and provide a subtle hover lift. */
+.whatsapp-btn { display: inline-flex; align-items: center; gap: 8px; background: #25D366; color: white; text-decoration: none; padding: 12px 24px; border-radius: 999px; font-weight: 600; font-size: 1rem; margin-bottom: 20px; transition: .2s; box-shadow: 0 4px 10px rgba(37, 211, 102, 0.3); }
+.whatsapp-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(37, 211, 102, 0.4); color: white; }
+
+/* Present each contact method as a bordered horizontal information card. */
+.contact-card { display: flex; align-items: center; gap: 16px; background: #fff; padding: 16px; border-radius: 8px; margin-bottom: 15px; border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+.contact-card .icon { font-size: 1.4rem; background: var(--sage); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%; flex-shrink: 0; }
+.contact-card h3 { font-family: var(--head); color: var(--soil); font-size: 1.1rem; margin-bottom: 2px; }
+.contact-card a, .contact-card p { color: #666; text-decoration: none; font-size: 0.95rem; }
+.contact-card a:hover { color: var(--leaf); text-decoration: underline; }
+
+/* Give the enquiry form a distinct surface and centre its controls within the available space. */
+.contact-form-container { background: #fff; padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.05); display: flex; flex-direction: column; justify-content: center; }
+.contact-form-container .input-group { margin-bottom: 24px; gap: 8px; }
+/* Standardise contact input and textarea appearance, including their focused state. */
+.contact-form-container input, .contact-form-container textarea { padding: 16px 18px; font-size: 1rem; border: 1px solid #ccc; border-radius: 8px; font-family: var(--body); transition: .2s; }
+.contact-form-container input:focus, .contact-form-container textarea:focus { outline: none; border-color: var(--leaf); box-shadow: 0 0 0 3px rgba(44,90,55,.15); }
+.contact-form-container textarea { min-height: 150px; height: 150px; resize: vertical; }
+
+/* Constrain the embedded map to the same content width as the contact section. */
+.map-section { max-width: 1100px; margin: 0 auto; }
+.map-section h2 { font-size: 1.6rem; margin-bottom: 15px; color: var(--leaf); }
+.map-container { border-radius: 12px; overflow: hidden; border: 1px solid rgba(0,0,0,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+.map-container iframe { width: 100%; height: 500px; border: 0; display: block; }
+
+/* Collapse the contact columns and reduce map height when the viewport cannot support the desktop layout. */
+@media (max-width: 800px) {
+  .contact-grid { grid-template-columns: 1fr; gap: 30px; }
+  .contact-form-container { padding: 24px; }
+  .whatsapp-btn { width: 100%; justify-content: center; }
+  .map-container iframe { height: 350px; }
+}

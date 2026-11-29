@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- Checkout page structure, order details, quantity controls, and payment-result states. -->
+
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -86,8 +88,8 @@
         <!-- ============ STATE 4: FAILED ============ -->
         <div id="state-failed" style="display: none; text-align: center;">
           <div class="result-icon bad" style="margin: 0 auto 20px;">!</div>
-          <h2 style="color: #c0392b;">Payment Failed</h2>
-          <p class="subtitle" id="failed-message">The payment was not completed. You can try again.</p>
+          <h2 style="color: #c0392b;">Payment Not Completed</h2>
+          <p class="subtitle" id="failed-message">Your payment wasn’t completed. Please try again when you’re ready.</p>
           <div class="result-actions">
             <button class="btn main" id="failed-retry">Try Again</button>
             <a href="customer-dashboard.html" class="btn alt" style="text-decoration: none;">My Orders</a>

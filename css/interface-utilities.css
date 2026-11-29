@@ -1,0 +1,14 @@
+/* Reusable small utility classes for interface styling. */
+
+/* ============================================================
+   PASSWORD VISIBILITY ICON AND FINAL SHARED INTERFACE UTILITIES
+   This module contains the original stylesheet rules for this responsibility.
+   Existing selectors and declarations are retained; comments document the implementation.
+   ============================================================ */
+
+/* ============================================================
+   PASSWORD EYE ICON (SVG instead of emoji)
+   ============================================================ */
+/* Align the password visibility control and give its inline SVG a predictable rendered size. */
+.toggle-password { display: flex; align-items: center; justify-content: center; padding: 4px; }
+.toggle-password svg { width: 22px; height: 22px; display: block; }

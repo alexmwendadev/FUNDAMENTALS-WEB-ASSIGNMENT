@@ -1,3 +1,4 @@
+# Database compatibility routines that update existing table structures and legacy data.
 """Brings an existing database up to date on startup.
 
 SQLAlchemy's create_all() makes missing tables but never changes existing ones,
@@ -26,11 +27,13 @@ NEW_COLUMNS = {
 
 
 # names of the columns a table currently has
+# Read the existing table columns so migration code can compare the current database with the fields expected by the application.
 def _columns(engine, table):
     return {c["name"] for c in inspect(engine).get_columns(table)}
 
 
 # adds every column from NEW_COLUMNS that the database doesn't have yet
+# Add columns that are absent from an existing table while preserving columns already present.
 def _add_missing_columns(engine):
     # tables that exist right now
     tables = set(inspect(engine).get_table_names())
@@ -54,6 +57,7 @@ def _add_missing_columns(engine):
 
 
 # converts old text prices/quantities (price='90(per kg)', quantity='59') into unit_price, unit and stock
+# Convert older product records to the format expected by the current application.
 def _convert_products(engine):
     # which columns exist
     have = _columns(engine, "products")
@@ -81,6 +85,7 @@ def _convert_products(engine):
 
 
 # same idea for orders: fills qty, unit_price, unit, amount and currency from the old text values
+# Convert older order records to the format expected by the current application.
 def _convert_orders(engine):
     # which columns exist
     have = _columns(engine, "orders")
@@ -113,6 +118,7 @@ def _convert_orders(engine):
 
 
 # called once from main.py at startup
+# Run the database compatibility steps needed to bring an existing database structure and legacy records forward.
 def run_migrations(engine):
     # step 1: add any missing columns
     _add_missing_columns(engine)

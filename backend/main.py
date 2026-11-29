@@ -1,3 +1,4 @@
+# FastAPI entry point: defines API routes and coordinates authentication, validation, database operations, payment, email, and storage.
 # standard library tools
 import logging
 import os

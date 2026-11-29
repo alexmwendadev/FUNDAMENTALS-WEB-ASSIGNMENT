@@ -1,3 +1,5 @@
+// Signed-in profile display and profile-update behaviour.
+
 // PROFILE PAGE (customers and farmers)
 // one async function so I can use await at the top level
 (async function () {
@@ -153,7 +155,7 @@
             say(avatarMsg, 'Picture updated.', true);
         // couldn't reach the backend
         } catch {
-            say(avatarMsg, 'Cannot connect to backend.', false);
+            say(avatarMsg, 'We’re unable to connect right now. Please try again.', false);
         }
     });
 
@@ -179,7 +181,7 @@
             say(avatarMsg, 'Picture removed.', true);
         // couldn't reach the backend
         } catch {
-            say(avatarMsg, 'Cannot connect to backend.', false);
+            say(avatarMsg, 'We’re unable to connect right now. Please try again.', false);
         }
     });
 
@@ -240,7 +242,7 @@
             }, 1500);
         // couldn't reach the backend
         } catch {
-            say(msg, 'Cannot connect to backend.', false);
+            say(msg, 'We’re unable to connect right now. Please try again.', false);
             resetBtn(saveBtn);
         // runs whatever happened
         } finally {

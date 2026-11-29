@@ -1,3 +1,4 @@
+# Password protection and signed access tokens: passwords are hashed, and tokens identify authenticated requests.
 # date and time tools for working out when a login token expires
 from datetime import datetime, timedelta, timezone
 
@@ -21,16 +22,19 @@ pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 
 # checks a typed password against the stored hash (True/False)
+# Compare the password typed during login with the stored password hash. This returns True only when the supplied password matches.
 def verify_password(plain_password, hashed_password):
     return pwd_context.verify(plain_password, hashed_password)
 
 
 # turns a plain password into a hash to store in the database
+# Convert a plain password into a secure hash before storing it; the original password is not stored.
 def get_password_hash(password):
     return pwd_context.hash(password)
 
 
 # builds the login token the browser keeps after login
+# Build a signed token with account data and an expiry time. The browser sends this token when requesting protected API features.
 def create_access_token(data: dict):
     # copy so the caller's dictionary isn't changed
     to_encode = data.copy()

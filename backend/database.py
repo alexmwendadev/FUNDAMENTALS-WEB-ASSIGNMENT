@@ -1,3 +1,4 @@
+# Creates the database engine, request-session factory, and shared SQLAlchemy model base.
 # warnings lets me hide one harmless SQLite message further down
 import warnings
 

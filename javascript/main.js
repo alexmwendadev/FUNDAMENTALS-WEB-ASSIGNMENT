@@ -1,3 +1,5 @@
+// General storefront navigation and page interactions.
+
 // 1. Mobile Nav
 // the Menu button (shown on phones)
 const menuBtn = document.querySelector(".menu-btn");
@@ -23,6 +25,7 @@ if (yearSpan) yearSpan.textContent = new Date().getFullYear();
 // 3. Dynamic Navigation
 // Shows the profile photo if there is one, otherwise the first letter of the username.
 // draws the profile picture in an element, or the first letter of the username when there is no picture
+// paintAvatar is a reusable helper; its implementation below shows the exact steps it carries out.
 function paintAvatar(el, username, avatarPath) {
   // the page has no such element
   if (!el) return;
@@ -49,6 +52,7 @@ function paintAvatar(el, username, avatarPath) {
 }
 
 // decides what the header shows: the logged-in items or Log In / Sign Up
+// renderNav is a reusable helper; its implementation below shows the exact steps it carries out.
 function renderNav() {
   // values saved at login
   const token = localStorage.getItem('shamba_token');
@@ -96,6 +100,7 @@ function renderNav() {
 
 // 4. Keep role, username and photo up to date from the server
 // asks the server who I am and refreshes the saved role, name and picture. Also notices an expired login
+// syncAccount is a reusable helper; its implementation below shows the exact steps it carries out.
 async function syncAccount() {
   // the saved login token
   const token = localStorage.getItem('shamba_token');
@@ -162,6 +167,7 @@ document.addEventListener('click', (e) => {
 
 // 6. Logout
 // forgets the login and goes back to the home page
+// logout is a reusable helper; its implementation below shows the exact steps it carries out.
 function logout() {
   // remove token, role, username and picture
   clearSession();
@@ -172,6 +178,7 @@ function logout() {
 
 // 7. Custom Toast Notification System
 // shows a popup message in the top right corner instead of using browser alerts
+// showToast is a reusable helper; its implementation below shows the exact steps it carries out.
 function showToast(message, type = 'error') {
   // find or create the container for popups
   let container = document.getElementById('toast-container');
@@ -201,6 +208,7 @@ const EYE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const EYE_OFF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a19.77 19.77 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 5c7 0 11 7 11 7a19.86 19.86 0 0 1-3.17 4.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
 // switches a password box between hidden dots and readable text, and swaps the icon to match
+// togglePassword is a reusable helper; its implementation below shows the exact steps it carries out.
 function togglePassword(inputId, btnId) {
   const input = document.getElementById(inputId);
   const btn = document.getElementById(btnId);

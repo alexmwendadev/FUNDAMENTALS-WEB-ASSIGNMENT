@@ -1,8 +1,11 @@
+// Farmer dashboard features such as profile/product information, uploads, and order management.
+
 // DASHBOARD LOGIC (Farmer)
 // largest product photo accepted, in bytes (5 MB). The backend checks the same limit
 const MAX_PRODUCT_IMAGE = 5 * 1024 * 1024;
 
 // the header that tells the backend who I am
+// authHeaders is a reusable helper; its implementation below shows the exact steps it carries out.
 function authHeaders(token) {
     // 'Bearer <token>' is the standard format
     return { 'Authorization': `Bearer ${token}` };
@@ -10,6 +13,7 @@ function authHeaders(token) {
 
 // ---------- Tab switching ----------
 // makes the sidebar buttons and the 'Add New Product' buttons switch tabs
+// initTabs is a reusable helper; its implementation below shows the exact steps it carries out.
 function initTabs() {
     // every sidebar tab (the Home/Marketplace links have no data-tab, so they are skipped)
     document.querySelectorAll('.dash-tab[data-tab]').forEach(btn => {
@@ -22,6 +26,7 @@ function initTabs() {
 }
 
 // shows one tab panel and highlights its button
+// switchTab is a reusable helper; its implementation below shows the exact steps it carries out.
 function switchTab(name) {
     // highlight the matching sidebar button only
     document.querySelectorAll('.dash-tab[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
@@ -31,6 +36,7 @@ function switchTab(name) {
 
 // ---------- Helpers ----------
 // builds a table from a list of column titles and rows. Each cell is text or a ready-made element
+// buildTable is a reusable helper; its implementation below shows the exact steps it carries out.
 function buildTable(headers, rows) {
     // scroll wrapper so wide tables fit small screens
     const wrap = document.createElement('div');
@@ -74,12 +80,14 @@ function buildTable(headers, rows) {
 }
 
 // '2 kg', or a dash when the order has no quantity
+// qtyText is a reusable helper; its implementation below shows the exact steps it carries out.
 function qtyText(o) {
     return o.qty ? `${o.qty} ${o.unit || ''}`.trim() : '—';
 }
 
 // -------- Loaders --------
 // fills the Overview tab: the four stat cards and the three newest orders
+// loadOverview is a reusable helper; its implementation below shows the exact steps it carries out.
 async function loadOverview(token) {
     // fetch my products and my orders at the same time
     const [prodRes, ordRes] = await Promise.all([
@@ -133,6 +141,7 @@ async function loadOverview(token) {
 }
 
 // fills the My Products tab
+// loadMyProducts is a reusable helper; its implementation below shows the exact steps it carries out.
 async function loadMyProducts(token) {
     // where the table goes
     const box = document.getElementById('my-products');
@@ -263,6 +272,7 @@ async function loadMyProducts(token) {
 }
 
 // fills the Orders tab
+// loadMyOrders is a reusable helper; its implementation below shows the exact steps it carries out.
 async function loadMyOrders(token) {
     // where the table goes
     const box = document.getElementById('my-orders');
@@ -363,6 +373,7 @@ let cameraFacing = 'environment';
 let previewUrl = null;
 
 // turns the camera off
+// stopCamera is a reusable helper; its implementation below shows the exact steps it carries out.
 function stopCamera() {
     if (cameraStream) {
         cameraStream.getTracks().forEach(t => t.stop());
@@ -379,6 +390,7 @@ function stopCamera() {
 }
 
 // shows a message under the photo picker (empty text clears it)
+// setPhotoError is a reusable helper; its implementation below shows the exact steps it carries out.
 function setPhotoError(text) {
     const el = document.getElementById('photo-error');
     if (!el) return;
@@ -387,6 +399,7 @@ function setPhotoError(text) {
 }
 
 // remembers the chosen photo and shows its preview
+// setSelectedPhoto is a reusable helper; its implementation below shows the exact steps it carries out.
 function setSelectedPhoto(file) {
     selectedPhoto = file;
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
@@ -410,6 +423,7 @@ function setSelectedPhoto(file) {
 }
 
 // switches between the 'Upload Image' and 'Use Camera' options
+// showPhotoOption is a reusable helper; its implementation below shows the exact steps it carries out.
 function showPhotoOption(which) {
     const isCamera = which === 'camera';
     document.getElementById('opt-upload').classList.toggle('active', !isCamera);
@@ -422,6 +436,7 @@ function showPhotoOption(which) {
 }
 
 // opens the camera and shows the live picture
+// startCamera is a reusable helper; its implementation below shows the exact steps it carries out.
 async function startCamera() {
     setPhotoError('');
     // browsers only allow the camera on https:// pages (or localhost)
@@ -452,6 +467,7 @@ async function startCamera() {
 }
 
 // takes a still picture from the live camera and turns it into a file
+// capturePhoto is a reusable helper; its implementation below shows the exact steps it carries out.
 function capturePhoto() {
     const video = document.getElementById('camera-video');
     // camera not ready yet
@@ -484,6 +500,7 @@ function capturePhoto() {
 }
 
 // brings the picker back to its starting state (used after a successful upload)
+// resetPhotoPicker is a reusable helper; its implementation below shows the exact steps it carries out.
 function resetPhotoPicker() {
     stopCamera();
     document.getElementById('image').value = '';
@@ -492,6 +509,7 @@ function resetPhotoPicker() {
 }
 
 // makes the photo picker buttons work
+// setupPhotoPicker is a reusable helper; its implementation below shows the exact steps it carries out.
 function setupPhotoPicker() {
     // not on this page
     if (!document.getElementById('opt-upload')) return;
@@ -532,6 +550,7 @@ function setupPhotoPicker() {
 
 // ---------- Upload ----------
 // makes the Add New Product form send the new product to the backend
+// setupUploadForm is a reusable helper; its implementation below shows the exact steps it carries out.
 function setupUploadForm(token) {
     // the form
     const form = document.getElementById('upload-form');
@@ -605,7 +624,7 @@ function setupUploadForm(token) {
         // couldn't reach the backend
         } catch (e2) {
             // NEW: Show inline error
-            err.textContent = 'Cannot connect to backend.';
+            err.textContent = 'We’re unable to connect right now. Please try again.';
             err.className = 'feedback error';
         // runs whatever happened
         } finally {
@@ -617,6 +636,7 @@ function setupUploadForm(token) {
 
 // ---------- Init ----------
 // runs when the page opens: checks the login, then loads everything
+// initDashboard is a reusable helper; its implementation below shows the exact steps it carries out.
 async function initDashboard() {
     // saved login token
     const token = localStorage.getItem('shamba_token');
@@ -638,7 +658,7 @@ async function initDashboard() {
     // backend unreachable
     } catch {
         // NEW: Alert instead of toast
-        showToast('Cannot connect to backend.');
+        showToast('We’re unable to connect right now. Please try again.');
         // can't continue
         return;
     }

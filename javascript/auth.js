@@ -1,3 +1,5 @@
+// Signup and login form behaviour, password feedback, authentication requests, and successful-login navigation.
+
 // AUTHENTICATION LOGIC
 
 // 1. SIGN UP LOGIC
@@ -149,7 +151,7 @@ if (signupForm) {
             // the backend refused it
             } else {
                 // readable text from the reply
-                const message = errorMessage(data, "Please check your details and try again.");
+                const message = errorMessage(data, "Please review your details and try again.");
                 
                 // NEW: Show error inline instead of popup
                 if (message.toLowerCase().includes('username')) {
@@ -165,7 +167,7 @@ if (signupForm) {
         // couldn't reach the backend at all
         } catch (error) {
             // NEW: Show inline error
-            signupError.textContent = "Cannot connect to the Python backend.";
+            signupError.textContent = "We’re unable to connect right now. Please try again.";
             signupError.className = 'feedback error';
             resetBtn(submitBtn);
         }
@@ -264,7 +266,7 @@ if (loginForm) {
         // couldn't reach the backend
         } catch (error) {
             // NEW: Show inline error
-            loginError.textContent = "Cannot connect to the Python backend.";
+            loginError.textContent = "We’re unable to connect right now. Please try again.";
             loginError.className = 'feedback error';
             resetBtn(submitBtn);
         }

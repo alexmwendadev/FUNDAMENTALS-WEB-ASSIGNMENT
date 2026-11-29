@@ -1,3 +1,5 @@
+// Checkout behaviour, order information, payment initiation, payment status, and checkout feedback.
+
 // CHECKOUT: place an order, send an M-Pesa prompt, then poll until confirmed.
 // The customer stays on this page and watches the status update live.
 (async function () {
@@ -172,7 +174,7 @@
         document.getElementById('failed-message').textContent =
             order && order.id
                 ? `Order #${order.id} could not be paid. Check the phone number and try again.`
-                : 'The payment was not completed. You can try again.';
+                : 'Your payment wasn’t completed. Please try again when you’re ready.';
         showState('failed');
     }
 

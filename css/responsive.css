@@ -1,0 +1,59 @@
+/* Adjustments for smaller screens and changing viewport sizes. */
+
+/* ============================================================
+   RESPONSIVE BREAKPOINTS FOR NAVIGATION, CONTENT, FORMS AND DASHBOARDS
+   This module contains the original stylesheet rules for this responsibility.
+   Existing selectors and declarations are retained; comments document the implementation.
+   ============================================================ */
+
+/* ============================================================
+   MOBILE RESPONSIVENESS (Global)
+   ============================================================ */
+/* At tablet widths, convert multi-column sections to a single column and expose the mobile navigation control. */
+@media (max-width: 800px) {
+  .about, .points { grid-template-columns: 1fr; }
+  .hero-in { padding: 64px 24px; }
+  .hero { min-height: 70vh; }
+  section { padding: 52px 24px; }
+  
+/* Replace the desktop navigation row with a collapsible vertical menu on smaller screens. */
+  .menu-btn { display: block; }
+  nav { width: 100%; display: none; }
+  nav.open { display: block; }
+  nav ul { flex-direction: column; gap: 12px; padding-top: 16px; align-items: flex-start; }
+  .auth-section { width: 100%; flex-direction: column; background: none; border: none; padding: 0; margin-left: 0; gap: 10px; margin-top: 10px; }
+  .auth-section a { width: 100%; text-align: center; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.3) !important; }
+
+/* Reflow authentication panels vertically and remove the decorative introduction panel on compact screens. */
+  .auth-body { padding: 10px; height: auto; min-height: 100vh; }
+  .split-layout { flex-direction: column; height: auto; min-height: auto; border-radius: 12px; }
+  .auth-left { display: none; }
+  .auth-right { padding: 40px 24px; min-height: 80vh; align-items: flex-start; padding-top: 60px; border-radius: 12px; }
+  .back-home { color: var(--soil); background: var(--sage); }
+  .auth-right.signup-mode { padding-top: 12px; }
+  .auth-right.signup-mode .auth-form-container { padding: 0 0 24px; }
+
+/* Stack contact content and reduce page-specific padding to preserve usable content width. */
+  .contact-grid { grid-template-columns: 1fr; gap: 20px; }
+  .contact-form-container { padding: 20px; }
+  .whatsapp-btn { width: 100%; justify-content: center; }
+  .page-head { padding: 20px 24px !important; }
+  .products-section { padding: 20px 24px !important; }
+
+/* Convert the dashboard sidebar into a horizontally scrollable tab strip on narrow screens. */
+  .dash-layout { grid-template-columns: 1fr; }
+  .dash-sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid rgba(0,0,0,.06); padding: 10px; gap: 8px; align-items: center; }
+  .dash-tab { white-space: nowrap; padding: 10px 14px; }
+  .dash-sidebar-divider { width: 1px; height: 24px; margin: 0 8px; align-self: center; }
+  .dash-main { padding: 20px 16px; }
+  .dash-topbar { padding: 12px 16px; }
+  .dash-welcome { font-size: 0.85rem; }
+  .dash-main h1 { font-size: 1.5rem; }
+}
+
+/* At phone widths, tighten the product grid and horizontal page padding to fit small displays. */
+@media (max-width: 520px) {
+  .product-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .products-section { padding: 20px 12px; }
+}
+

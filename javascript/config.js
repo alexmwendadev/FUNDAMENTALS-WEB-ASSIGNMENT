@@ -1,3 +1,5 @@
+// Shared frontend configuration and helper functions used by page scripts.
+
 // Shared settings and helpers. Loaded FIRST on every page.
 // When I deploy, API_BASE changes to the live API address (e.g. https://api.yourdomain.com).
 // the one place that says where the backend lives; every other script uses this
@@ -5,6 +7,7 @@ const API_BASE = 'https://shamba-fresh-api.onrender.com';
 
 // Images are either "/uploads/..." (served by the API) or a full https:// link (Cloudinary).
 // returns the full address of an image so the browser can load it
+// assetUrl is a reusable helper; its implementation below shows the exact steps it carries out.
 function assetUrl(path) {
   // no image stored: nothing to show
   if (!path) return '';
@@ -13,6 +16,7 @@ function assetUrl(path) {
 }
 
 // formats a number as money, e.g. 1200.5 becomes KES 1,200.50 (whole numbers show no decimals)
+// formatKES is a reusable helper; its implementation below shows the exact steps it carries out.
 function formatKES(amount) {
   // make sure it's a real number
   const value = Number(amount);
@@ -27,6 +31,7 @@ function formatKES(amount) {
 
 // Turns the API's error reply into one readable sentence.
 // picks the message to show from an API error reply
+// errorMessage is a reusable helper; its implementation below shows the exact steps it carries out.
 function errorMessage(data, fallback) {
   // normal errors carry a plain sentence
   if (data && typeof data.detail === 'string') return data.detail;
@@ -44,6 +49,7 @@ function errorMessage(data, fallback) {
 }
 
 // forgets everything stored about the logged in user
+// clearSession is a reusable helper; its implementation below shows the exact steps it carries out.
 function clearSession() {
   // token, role, username and picture are all removed
   ['shamba_token', 'shamba_role', 'shamba_username', 'shamba_avatar']
@@ -52,6 +58,7 @@ function clearSession() {
 
 // 254712345678 -> 0712345678 (how people expect to read their own number)
 // the number as people write it
+// localPhone is a reusable helper; its implementation below shows the exact steps it carries out.
 function localPhone(stored) {
   // turn 2547... back into 07..., leave anything else alone
   return stored && stored.startsWith('254') ? '0' + stored.slice(3) : (stored || '');
@@ -66,6 +73,7 @@ const ORDER_STATUS_LABELS = {
 };
 
 // builds the coloured status badge used in the order tables
+// statusPill is a reusable helper; its implementation below shows the exact steps it carries out.
 function statusPill(status) {
   // true when I have a label for this status
   const known = Object.prototype.hasOwnProperty.call(ORDER_STATUS_LABELS, status);
@@ -81,6 +89,7 @@ function statusPill(status) {
 
 // ---- button states: the label changes while something is happening ----
 // remembers the original label the first time, then shows the new label (and blocks clicks while busy)
+// setBtn is a reusable helper; its implementation below shows the exact steps it carries out.
 function setBtn(btn, label, busy = true) {
   if (!btn) return;
   if (!btn.dataset.label) btn.dataset.label = btn.textContent;
@@ -88,10 +97,12 @@ function setBtn(btn, label, busy = true) {
   btn.disabled = busy;
 }
 // puts the original label back and lets the button be clicked again
+// resetBtn is a reusable helper; its implementation below shows the exact steps it carries out.
 function resetBtn(btn) {
   if (!btn) return;
   if (btn.dataset.label) btn.textContent = btn.dataset.label;
   btn.disabled = false;
 }
 // waits a number of milliseconds, so people can read 'Success!' before the page moves on
+// pause is a reusable helper; its implementation below shows the exact steps it carries out.
 function pause(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }

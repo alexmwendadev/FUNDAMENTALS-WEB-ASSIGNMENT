@@ -1,3 +1,4 @@
+# Reusable email sending and templates for account, order, and contact notifications.
 # requests: sends HTTP calls to Brevo's email service
 import requests
 # my settings (Brevo key, sender address, frontend address, contact recipient)
@@ -12,6 +13,7 @@ log = logging.getLogger("shamba")
 # --- Internal helper: sends one email through Brevo ---
 # Returns True if sent, False otherwise. Never raises, so email failure
 # never breaks the request that triggered it (payments, signups, etc).
+# Send one email through Brevo and return whether the provider accepted the request. Errors are logged and reported as False so notification failures do not interrupt the main action.
 def _send_email(to_email, subject, html_content):
     url = "https://api.brevo.com/v3/smtp/email"
     headers = {
@@ -35,6 +37,7 @@ def _send_email(to_email, subject, html_content):
 
 
 # --- Shared HTML wrapper: every email uses the same look ---
+# Wrap email content in the common Shamba Fresh email layout, including branding, spacing, and footer.
 def _wrap_html(title, body_html):
     logo_url = f"{config.FRONTEND_URL}/assets/images/shambafreshlogo.jpg"
     return f"""
@@ -79,6 +82,7 @@ def _wrap_html(title, body_html):
 
 
 # Small reusable button block for the body of emails
+# Create a reusable link styled as a button for email content.
 def _button(label, href):
     return f"""
     <table border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 24px;">
