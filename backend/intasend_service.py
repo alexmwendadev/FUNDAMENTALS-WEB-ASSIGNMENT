@@ -12,17 +12,25 @@ _client = None
 def _get_client():
     global _client
     if _client is None:
-        if not (config.INTASEND_PUBLISHABLE_KEY and config.INTASEND_SECRET_KEY):
+        # Aggressively clean the keys to remove any hidden spaces, newlines, or quotes
+        raw_secret = config.INTASEND_SECRET_KEY or ""
+        raw_pub = config.INTASEND_PUBLISHABLE_KEY or ""
+        
+        secret = str(raw_secret).strip().strip('"').strip("'")
+        pub = str(raw_pub).strip().strip('"').strip("'")
+
+        if not (pub and secret):
             raise PaymentGatewayError("INTASEND_PUBLISHABLE_KEY / INTASEND_SECRET_KEY are not set")
         
-        # Debugging: Print the first 12 characters of the secret key to Render logs
-        log.info(f"Initializing IntaSend. Secret key starts with: '{config.INTASEND_SECRET_KEY[:12]}...'")
+        # Print the length and the last 4 characters to check for hidden spaces
+        log.info(f"IntaSend Debug -> Secret Length: {len(secret)}, Ends with: '...{secret[-4:]}'")
+        log.info(f"IntaSend Debug -> Publishable Length: {len(pub)}, Ends with: '...{pub[-4:]}'")
         log.info(f"Test mode is set to: {config.INTASEND_TEST_MODE}")
         
         try:
             _client = APIService(
-                token=config.INTASEND_SECRET_KEY,
-                publishable_key=config.INTASEND_PUBLISHABLE_KEY,
+                token=secret,
+                publishable_key=pub,
                 test=config.INTASEND_TEST_MODE,
             )
         except Exception as exc:
