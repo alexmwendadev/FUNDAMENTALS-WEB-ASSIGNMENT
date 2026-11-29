@@ -1,12 +1,18 @@
 // CHECKOUT: pick a quantity, then trigger the M-Pesa prompt.
 (async function () {
+    // the login token saved by the login page; no token means they aren't logged in
     const token = localStorage.getItem('shamba_token');
+    // send them to the login page and stop this script
     if (!token) { window.location.href = 'login.html'; return; }
+    // the header that proves who the buyer is on every API call
     const authHeaders = { 'Authorization': `Bearer ${token}` };
 
+    // the product id comes from the address, e.g. order.html?product=5
     const productId = new URLSearchParams(window.location.search).get('product');
+    // no product chosen: back to the shop
     if (!productId) { window.location.href = 'products.html'; return; }
 
+    // grab the page elements once
     const summary = document.getElementById('product-summary');
     const form = document.getElementById('checkout-form');
     const qtyInput = document.getElementById('order-qty');
@@ -18,11 +24,13 @@
     const btn = document.getElementById('pay-btn');
     const msg = document.getElementById('checkout-msg');
 
+    // shows a green (ok) or red (error) message under the form
     function say(text, ok) {
         msg.textContent = text;
         msg.className = 'feedback ' + (ok ? 'success' : 'error');
     }
 
+    // product = what is being bought, me = the logged-in user
     let product, me;
     try {
         const [pRes, meRes] = await Promise.all([
