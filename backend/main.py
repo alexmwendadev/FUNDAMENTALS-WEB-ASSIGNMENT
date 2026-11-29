@@ -53,7 +53,7 @@ app.add_middleware(
 # ---------------- Rate limiting setup ----------------
 # Key on the real client IP: read X-Forwarded-For first (Render/nginx proxy),
 # otherwise fall back to request.client.host. Without this, all users behind
-# a proxy share the same bucket and get 429s for each other.
+# a proxy share the same bucket.
 def _real_ip_key(request: Request) -> str:
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
@@ -144,7 +144,6 @@ def _notify_order_paid(order_id: int):
             log.warning("Notify: order %s not found", order_id)
             return
 
-        # customer receipt
         customer = db.query(models.User).filter(models.User.username == order.buyer_username).first()
         if customer and customer.email:
             try:
@@ -152,7 +151,6 @@ def _notify_order_paid(order_id: int):
             except Exception as e:
                 log.error("Order-confirmed email failed for order %s: %s", order_id, e)
 
-        # farmer alert
         if order.farmer_id:
             farmer = db.query(models.User).filter(models.User.id == order.farmer_id).first()
             if farmer and farmer.email:
@@ -164,8 +162,6 @@ def _notify_order_paid(order_id: int):
         db.close()
 
 
-# Wrapper around services.settle_payment that also queues the emails on
-# transition pending -> completed (so we never double-email).
 def _settle_and_notify(db, payment, status_data, background_tasks: BackgroundTasks):
     was_completed = payment.status == "completed"
     new_status = services.settle_payment(db, payment, status_data)
@@ -188,10 +184,10 @@ def health():
 
 
 # ============================================================
-# AUTH
+# AUTH — TEST LIMITS (swap back to real values after testing)
 # ============================================================
 @app.post("/api/signup", response_model=schemas.UserResponse)
-@limiter.limit("5/minute")
+@limiter.limit("2/minute")                 # TEST (real: 5/minute)
 def signup(request: Request, user: schemas.UserCreate, db: Session = Depends(get_db)):
     username = services.clean_username(user.username).lower()
     email = services.clean_email(user.email)
@@ -221,7 +217,7 @@ def signup(request: Request, user: schemas.UserCreate, db: Session = Depends(get
 
 
 @app.post("/api/login")
-@limiter.limit("10/minute")
+@limiter.limit("2/minute")                 # TEST (real: 10/minute)
 def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.username == form_data.username.strip().lower()).first()
     if not user or not auth.verify_password(form_data.password, user.hashed_password):
@@ -236,7 +232,7 @@ def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db
 
 
 @app.post("/api/forgot-password")
-@limiter.limit("5/minute")
+@limiter.limit("1/minute")                 # TEST (real: 5/minute)
 def forgot_password(request: Request, req: schemas.ForgotPasswordRequest, db: Session = Depends(get_db)):
     email = req.email.strip().lower()
     users = db.query(models.User).filter(func.lower(models.User.email) == email).all()
@@ -258,7 +254,7 @@ def forgot_password(request: Request, req: schemas.ForgotPasswordRequest, db: Se
 
 
 @app.post("/api/reset-password")
-@limiter.limit("5/minute")
+@limiter.limit("1/minute")                 # TEST (real: 5/minute)
 def reset_password(request: Request, req: schemas.ResetPasswordRequest, db: Session = Depends(get_db)):
     users = db.query(models.User).filter(models.User.reset_token == req.token).all()
     if not users:
@@ -298,7 +294,7 @@ def read_me(current_user: models.User = Depends(get_current_user)):
 
 
 @app.put("/api/me", response_model=schemas.UserResponse)
-@limiter.limit("20/minute")
+@limiter.limit("3/minute")                 # TEST (real: 20/minute)
 def update_profile(request: Request, user_update: schemas.UserUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     fields = user_update.model_dump(exclude_unset=True)
     if fields.get("email"):
@@ -328,7 +324,7 @@ def update_profile(request: Request, user_update: schemas.UserUpdate, current_us
 
 
 @app.post("/api/me/avatar", response_model=schemas.UserResponse)
-@limiter.limit("10/minute")
+@limiter.limit("3/minute")                 # TEST (real: 10/minute)
 def upload_avatar(request: Request, file: UploadFile = File(...), current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     data = file.file.read(config.MAX_AVATAR_BYTES + 1)
     if len(data) > config.MAX_AVATAR_BYTES:
@@ -344,7 +340,7 @@ def upload_avatar(request: Request, file: UploadFile = File(...), current_user: 
 
 
 @app.delete("/api/me/avatar", response_model=schemas.UserResponse)
-@limiter.limit("10/minute")
+@limiter.limit("3/minute")                 # TEST (real: 10/minute)
 def delete_avatar(request: Request, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     old_url = current_user.profile_picture
     current_user.profile_picture = None
@@ -380,7 +376,7 @@ def get_my_products(current_user: models.User = Depends(require_farmer), db: Ses
 
 
 @app.post("/api/upload", response_model=schemas.ProductResponse)
-@limiter.limit("20/minute")
+@limiter.limit("5/minute")                 # TEST (real: 20/minute)
 def upload_product(
     request: Request,
     item_name: str = Form(...),
@@ -419,7 +415,7 @@ def upload_product(
 
 
 @app.patch("/api/products/{product_id}", response_model=schemas.ProductResponse)
-@limiter.limit("30/minute")
+@limiter.limit("10/minute")                # TEST (real: 30/minute)
 def update_product_stock(request: Request, product_id: int, stock: str = Form(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
@@ -433,7 +429,7 @@ def update_product_stock(request: Request, product_id: int, stock: str = Form(..
 
 
 @app.delete("/api/products/{product_id}")
-@limiter.limit("20/minute")
+@limiter.limit("5/minute")                 # TEST (real: 20/minute)
 def delete_product(request: Request, product_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
@@ -515,7 +511,7 @@ def _verify_response(db, order, payment):
 
 
 @app.post("/api/checkout", response_model=schemas.CheckoutResponse)
-@limiter.limit("10/minute")
+@limiter.limit("2/minute")                 # TEST (real: 10/minute)
 def checkout(request: Request, req: schemas.CheckoutRequest, db: Session = Depends(get_db), current_user: models.User = Depends(require_customer)):
     product = db.query(models.Product).filter(models.Product.id == req.product_id).first()
     if not product:
@@ -526,7 +522,6 @@ def checkout(request: Request, req: schemas.CheckoutRequest, db: Session = Depen
         raise HTTPException(status_code=400, detail="This product has no valid price yet. Please contact the farmer.")
     services.check_stock(req.quantity, product.stock)
 
-    # Use the phone number typed at checkout (customer may pay for someone else)
     phone = services.normalize_kenyan_phone(req.phone)
     if not phone:
         raise HTTPException(status_code=400, detail="Enter a valid M-Pesa phone number, e.g. 0712345678")
@@ -553,7 +548,7 @@ def checkout(request: Request, req: schemas.CheckoutRequest, db: Session = Depen
 
 
 @app.post("/api/orders/{order_id}/pay", response_model=schemas.CheckoutResponse)
-@limiter.limit("10/minute")
+@limiter.limit("2/minute")                 # TEST (real: 10/minute)
 def pay_for_order(request: Request, order_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_customer)):
     order = _own_order(db, order_id, current_user)
     if order.status != "pending":
@@ -567,7 +562,7 @@ def pay_for_order(request: Request, order_id: int, db: Session = Depends(get_db)
 
 
 @app.post("/api/payments/verify", response_model=schemas.VerifyResponse)
-@limiter.limit("30/minute")
+@limiter.limit("10/minute")                # TEST (real: 30/minute)
 def verify_by_tracking_id(request: Request, req: schemas.VerifyRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     if not TRACKING_ID_RE.match(req.order_tracking_id):
         raise HTTPException(status_code=400, detail="Invalid payment reference")
@@ -583,11 +578,10 @@ def verify_by_tracking_id(request: Request, req: schemas.VerifyRequest, backgrou
 
 
 @app.post("/api/orders/{order_id}/verify", response_model=schemas.VerifyResponse)
-@limiter.limit("60/minute")
+@limiter.limit("20/minute")                # TEST (real: 60/minute) — 1.5s poll needs headroom even in test
 def verify_order(request: Request, order_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     order = _own_order(db, order_id, current_user)
     try:
-        # Only the 3 newest attempts (an old failed attempt doesn't need re-checking)
         for payment in order.payments[-3:]:
             _verify_payment(db, payment, background_tasks)
     except intasend_service.PaymentGatewayError:
@@ -639,7 +633,7 @@ def get_my_orders_as_buyer(current_user: models.User = Depends(get_current_user)
 
 
 @app.patch("/api/orders/{order_id}/status", response_model=schemas.OrderResponse)
-@limiter.limit("30/minute")
+@limiter.limit("10/minute")                # TEST (real: 30/minute)
 def update_order_status(request: Request, order_id: int, new_status: str = Form(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
     if new_status != "delivered":
         raise HTTPException(status_code=400, detail="You can only mark an order as delivered")
@@ -658,7 +652,7 @@ def update_order_status(request: Request, order_id: int, new_status: str = Form(
 # CONTACT
 # ============================================================
 @app.post("/api/contact", response_model=schemas.ContactMessageResponse)
-@limiter.limit("5/minute")
+@limiter.limit("1/minute")                 # TEST (real: 5/minute)
 def submit_contact_form(request: Request, msg: schemas.ContactMessageCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     new_msg = models.ContactMessage(
         name=msg.name.strip(), email=services.clean_email(msg.email), message=msg.message.strip(),
@@ -667,7 +661,6 @@ def submit_contact_form(request: Request, msg: schemas.ContactMessageCreate, bac
     db.commit()
     db.refresh(new_msg)
 
-    # Fire-and-forget admin notification. Never blocks or fails the request.
     background_tasks.add_task(
         email_service.send_contact_notification_email,
         new_msg.name, new_msg.email, new_msg.message,
