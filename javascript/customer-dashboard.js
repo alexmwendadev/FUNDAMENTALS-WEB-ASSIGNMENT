@@ -40,12 +40,12 @@
         return res.json();
     }
 
-    // ---- Shared polling helper ----
-    // Called by payNow and recheck. Returns { ok, order } | { failed } | { timeout } | { unauth }.
-    async function pollForPayment(orderId, maxAttempts = 20, intervalMs = 3000, onTick = null) {
+    // ---- Polling helper ----
+    // 1.5s interval so the row updates fast. 40 attempts = ~60s total.
+    // Returns { ok, order } | { failed } | { timeout } | { unauth }.
+    async function pollForPayment(orderId, maxAttempts = 40, intervalMs = 1500) {
         for (let i = 1; i <= maxAttempts; i++) {
             await pause(intervalMs);
-            if (onTick) onTick(i, maxAttempts);
             try {
                 const res = await fetch(`${API_BASE}/api/orders/${orderId}/verify`, {
                     method: 'POST', headers: authHeaders,
@@ -62,7 +62,8 @@
         return { timeout: true };
     }
 
-    // 'Pay now' — send the prompt, then poll the row until confirmed
+    // 'Pay now' — send the prompt, then poll the row until confirmed.
+    // The button just says "Waiting for payment..." the whole time — no counters.
     async function payNow(order, btn) {
         setBtn(btn, 'Sending prompt...');
         try {
@@ -76,11 +77,9 @@
         }
 
         say('✅ Prompt sent! Enter your M-Pesa PIN on your phone.', true);
-        setBtn(btn, 'Waiting for PIN...');
+        setBtn(btn, 'Waiting for payment...');
 
-        const result = await pollForPayment(order.id, 20, 3000, (i, total) => {
-            btn.textContent = `Waiting... (${i}/${total})`;
-        });
+        const result = await pollForPayment(order.id);
 
         if (result.ok) {
             say(`✅ Order #${order.id} confirmed! Thank you.`, true);

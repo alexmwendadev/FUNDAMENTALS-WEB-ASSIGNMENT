@@ -108,18 +108,18 @@
     updateTotal();
 
     // ---- Poll /verify until the order is paid, failed, or we give up ----
+    // 1.5s interval so the customer sees the state change quickly.
+    // 50 attempts = ~75 seconds of total waiting, matching the old 25 × 3s window.
     // Returns: { ok, order } | { failed: true } | { timeout: true } | { unauth: true }
-    async function pollForPayment(orderId, maxAttempts = 25, intervalMs = 3000, onTick = null) {
+    async function pollForPayment(orderId, maxAttempts = 50, intervalMs = 1500) {
         for (let i = 1; i <= maxAttempts; i++) {
             await pause(intervalMs);
-            if (onTick) onTick(i, maxAttempts);
             try {
                 const res = await fetch(`${API_BASE}/api/orders/${orderId}/verify`, {
                     method: 'POST', headers: authHeaders,
                 });
-                // token expired mid-flow: bail out so the user re-authenticates
                 if (res.status === 401) return { unauth: true };
-                if (!res.ok) continue; // transient 5xx — try again next tick
+                if (!res.ok) continue;
                 const data = await res.json();
                 const status = data.order.status;
                 const pStatus = data.payment_status;
@@ -130,7 +130,7 @@
                     return { failed: true, order: data.order };
                 }
             } catch {
-                // network blip - just try again next tick
+                // network blip - try again next tick
             }
         }
         return { timeout: true };
@@ -179,7 +179,6 @@
     function showTimeout(orderId) {
         document.getElementById('timeout-order-details').innerHTML =
             `Order <strong>#${orderId}</strong> is saved as pending.`;
-        // Wire the "Check Now" button for this specific order
         const checkBtn = document.getElementById('timeout-recheck');
         checkBtn.onclick = () => recheckTimeoutOrder(orderId);
         showState('timeout');
@@ -225,15 +224,14 @@
             return;
         }
 
-        // Prompt was sent: switch to the live waiting screen
+        // Prompt was sent: switch to the live waiting screen.
+        // No counters or internal details — just a calm "waiting for payment" screen.
         showState('waiting');
         document.getElementById('page-title').textContent = 'Complete Payment';
-        const waitingEl = document.getElementById('waiting-status');
-        waitingEl.textContent = 'Sent! Check your phone for the M-Pesa prompt.';
+        document.getElementById('waiting-status').textContent =
+            'Enter your M-Pesa PIN on your phone.';
 
-        const result = await pollForPayment(orderId, 25, 3000, (i, total) => {
-            waitingEl.textContent = `Checking... (${i}/${total})`;
-        });
+        const result = await pollForPayment(orderId);
 
         if (result.ok) {
             showSuccess(result.order);
