@@ -262,7 +262,6 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
 /* ============================================================
    CONTACT PAGE & MAP
    ============================================================ */
-/* Changed ratio to make the form much wider and less squeezed */
 .contact-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 40px; align-items: stretch; max-width: 1100px; margin: 0 auto 40px; }
 .page-head { padding: 40px 24px !important; }
 .page-head h1 { margin-bottom: 10px; }
@@ -281,20 +280,17 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
 .contact-card a, .contact-card p { color: #666; text-decoration: none; font-size: 0.95rem; }
 .contact-card a:hover { color: var(--leaf); text-decoration: underline; }
 
-/* Enlarged Form Container */
 .contact-form-container { background: #fff; padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.05); display: flex; flex-direction: column; justify-content: center; }
 .contact-form-container .input-group { margin-bottom: 24px; gap: 8px; }
 .contact-form-container input, .contact-form-container textarea { padding: 16px 18px; font-size: 1rem; border: 1px solid #ccc; border-radius: 8px; font-family: var(--body); transition: .2s; }
 .contact-form-container input:focus, .contact-form-container textarea:focus { outline: none; border-color: var(--leaf); box-shadow: 0 0 0 3px rgba(44,90,55,.15); }
 .contact-form-container textarea { min-height: 150px; height: 150px; resize: vertical; }
 
-/* NEW: Full Width Map Section */
 .map-section { max-width: 1100px; margin: 0 auto; }
 .map-section h2 { font-size: 1.6rem; margin-bottom: 15px; color: var(--leaf); }
 .map-container { border-radius: 12px; overflow: hidden; border: 1px solid rgba(0,0,0,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
 .map-container iframe { width: 100%; height: 500px; border: 0; display: block; }
 
-/* Mobile adjustments for contact page */
 @media (max-width: 800px) {
   .contact-grid { grid-template-columns: 1fr; gap: 30px; }
   .contact-form-container { padding: 24px; }
@@ -316,7 +312,6 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
 .dash-tab:hover { background: var(--sage); }
 .dash-tab.active { background: var(--leaf); color: var(--milk); }
 
-/* Sidebar Navigation Divider & Links */
 .dash-sidebar-divider { height: 1px; background: rgba(0,0,0,.06); margin: 12px 0; }
 .dash-tab.external-link { text-decoration: none; display: block; color: #555; font-weight: 500; font-size: 0.95rem; }
 .dash-tab.external-link:hover { color: var(--leaf); background: var(--sage); }
@@ -328,13 +323,11 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
 .tab-panel.active { display: block; }
 .tab-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
 
-/* Stat Cards */
 .stat-grid { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .stat-card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,.04); border: 1px solid rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 6px; }
 .stat-label { font-size: 0.85rem; color: #666; text-transform: uppercase; letter-spacing: .04em; }
 .stat-value { font-family: var(--head); font-size: 2rem; font-weight: 800; color: var(--leaf); }
 
-/* Tables */
 .dash-table-wrap { background: #fff; border-radius: 12px; border: 1px solid rgba(0,0,0,.05); box-shadow: 0 4px 15px rgba(0,0,0,.04); overflow: hidden; margin-top: 16px; }
 .dash-table-scroll { overflow-x: auto; }
 .dash-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
@@ -345,7 +338,6 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
 .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; display: block; }
 .empty-note { padding: 24px; color: #666; text-align: center; font-size: 0.95rem; }
 
-/* Status Pills & Dropdowns */
 .status-pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
 .status-pending { background: #fff4d6; color: #8a6d1a; }
 .status-paid { background: #d4f1dd; color: #1e6b3a; }
@@ -355,7 +347,6 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
 .dash-form { max-width: 520px; }
 .dash-form .input-group { margin-bottom: 16px; }
 
-/* NEW: Modal Styles */
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
 .modal-content { background: #fff; padding: 24px; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
 
@@ -368,7 +359,6 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
   .hero { min-height: 70vh; }
   section { padding: 52px 24px; }
   
-  /* Mobile Nav */
   .menu-btn { display: block; }
   nav { width: 100%; display: none; }
   nav.open { display: block; }
@@ -376,7 +366,6 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
   .auth-section { width: 100%; flex-direction: column; background: none; border: none; padding: 0; margin-left: 0; gap: 10px; margin-top: 10px; }
   .auth-section a { width: 100%; text-align: center; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.3) !important; }
 
-  /* Auth Pages */
   .auth-body { padding: 10px; height: auto; min-height: 100vh; }
   .split-layout { flex-direction: column; height: auto; min-height: auto; border-radius: 12px; }
   .auth-left { display: none; }
@@ -385,14 +374,12 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
   .auth-right.signup-mode { padding-top: 12px; }
   .auth-right.signup-mode .auth-form-container { padding: 0 0 24px; }
 
-  /* Contact Page */
   .contact-grid { grid-template-columns: 1fr; gap: 20px; }
   .contact-form-container { padding: 20px; }
   .whatsapp-btn { width: 100%; justify-content: center; }
   .page-head { padding: 20px 24px !important; }
   .products-section { padding: 20px 24px !important; }
 
-  /* Dashboard */
   .dash-layout { grid-template-columns: 1fr; }
   .dash-sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid rgba(0,0,0,.06); padding: 10px; gap: 8px; align-items: center; }
   .dash-tab { white-space: nowrap; padding: 10px 14px; }
@@ -404,75 +391,84 @@ footer { background: var(--leaf); color: var(--milk); padding: 28px 24px; border
 }
 
 @media (max-width: 520px) {
-  /* Products Grid */
   .product-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .products-section { padding: 20px 12px; }
 }
 
 
 /* ============================================================
-   PAYMENTS, CHECKOUT & ORDER STATUS (added)
+   PAYMENTS, CHECKOUT & ORDER STATUS
    ============================================================ */
-/* the 'hidden' attribute must beat any display style, so a hidden button (e.g. Remove picture) really disappears */
+/* the 'hidden' attribute must beat any display style */
 [hidden] { display: none !important; }
-/* green message style (the red .feedback.error already existed) */
+/* green message style */
 .feedback.success { color: var(--leaf); display: block; }
-/* greyed-out look for a button that is blocked while a request runs, or the product is sold out */
+/* greyed-out look for a blocked button */
 .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
 
-/* order status pills */
-/* badge colour for refunded orders (pending, paid and delivered already had theirs) */
+/* badge colour for refunded orders */
 .status-refunded { background: #fde2e0; color: #a1281d; }
 /* the Pay now / Check payment buttons in the last column of the orders table */
 .table-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 /* message line above the customer's orders table */
 #orders-msg { display: block; margin: 0 0 12px; }
-/* takes no space while there is no message */
 #orders-msg:empty { display: none; }
 
-/* out-of-stock badge on product cards */
 /* grey label on the photo when a product is sold out */
 .availability-badge.out { background: #6b6b6b; color: #fff; }
 /* greyed-out Order button for sold out products */
 .product-card .order-btn:disabled { background: #e4e4e4; border-color: #ccc; color: #888; }
 
-/* checkout */
 /* the green 'Total' bar on the checkout page */
 .order-total-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; margin-bottom: 18px; background: var(--sage); border-radius: 8px; font-size: 1.05rem; }
-/* the amount inside it */
 .order-total-row strong { font-family: var(--head); font-size: 1.4rem; color: var(--leaf); }
 
-/* payment result page */
-/* the card on payment-return.html: everything is centred */
+/* result page card */
 .result-card { text-align: center; }
-/* result heading size */
 .result-card h2 { font-size: 1.8rem; }
-/* space under the explanation */
 .result-card .subtitle { margin-bottom: 16px; }
-/* the big round icon (tick, exclamation mark or dots) */
 .result-icon { width: 72px; height: 72px; margin: 0 auto 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; font-weight: 800; color: #fff; }
-/* green for success */
 .result-icon.ok { background: var(--leaf); }
-/* red for a problem */
 .result-icon.bad { background: #c0392b; }
-/* amber and pulsing while waiting */
 .result-icon.wait { background: #b8a04a; animation: pulse 1.4s ease-in-out infinite; }
-/* the pulsing animation used by the waiting icon */
 @keyframes pulse { 50% { opacity: .55; } }
-/* the order summary line */
 .result-detail { font-weight: 600; color: var(--soil); margin-bottom: 20px; overflow-wrap: anywhere; }
-/* takes no space while empty */
 .result-detail:empty { display: none; }
-/* row of buttons under the message */
 .result-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-/* no animation for people who have asked their device to reduce motion */
 @media (prefers-reduced-motion: reduce) { .result-icon.wait { animation: none; } }
+
+
+/* ============================================================
+   PAYMENT WAITING STATE (order.html)
+   ============================================================ */
+/* spinner shown while we poll IntaSend for confirmation */
+.payment-spinner {
+  width: 64px;
+  height: 64px;
+  border: 4px solid var(--sage);
+  border-top-color: var(--leaf);
+  border-radius: 50%;
+  margin: 20px auto;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+/* the "Order Confirmed" / "Payment Failed" / "Still Waiting" screens */
+#state-waiting h2,
+#state-success h2,
+#state-failed h2,
+#state-timeout h2 {
+  margin-bottom: 10px;
+}
+/* respect reduced-motion users */
+@media (prefers-reduced-motion: reduce) {
+  .payment-spinner { animation: none; border-top-color: var(--sage); }
+}
 
 
 /* ============================================================
    PASSWORD EYE ICON (SVG instead of emoji)
    ============================================================ */
-/* centres the icon inside the click area */
 .toggle-password { display: flex; align-items: center; justify-content: center; padding: 4px; }
-/* icon size; it takes the button's colour (grey, green on hover) through currentColor */
 .toggle-password svg { width: 22px; height: 22px; display: block; }

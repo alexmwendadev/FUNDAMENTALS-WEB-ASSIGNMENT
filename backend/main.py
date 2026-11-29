@@ -6,7 +6,7 @@ import uuid
 import secrets
 from datetime import datetime, timedelta, timezone
 import jwt
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -15,6 +15,11 @@ from fastapi.staticfiles import StaticFiles
 from jwt.exceptions import InvalidTokenError
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
+
+# rate limiting (slowapi)
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 # my own files
 import auth
@@ -44,17 +49,47 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# ---------------- Rate limiting setup ----------------
+# Key on the real client IP: read X-Forwarded-For first (Render/nginx proxy),
+# otherwise fall back to request.client.host. Without this, all users behind
+# a proxy share the same bucket and get 429s for each other.
+def _real_ip_key(request: Request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return get_remote_address(request)
+
+
+limiter = Limiter(key_func=_real_ip_key)
+app.state.limiter = limiter
+
+
+# 429 responses must match our {detail: ...} error format so the frontend
+# errorMessage() helper can show them properly.
+@app.exception_handler(RateLimitExceeded)
+async def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    log.warning("Rate limit hit: %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=429,
+        content={"detail": "Too many requests. Please wait a minute and try again."},
+    )
+
+
 os.makedirs(config.UPLOAD_DIR, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=config.UPLOAD_DIR), name="uploads")
+
 
 @app.exception_handler(ServiceError)
 async def service_error_handler(request: Request, exc: ServiceError):
     return JSONResponse(status_code=400, content={"detail": str(exc)})
 
+
 @app.exception_handler(storage.StorageError)
 async def storage_error_handler(request: Request, exc: storage.StorageError):
     log.error("Storage error: %s", exc)
     return JSONResponse(status_code=502, content={"detail": "We could not save the image. Please try again."})
+
 
 def get_db():
     db = SessionLocal()
@@ -63,7 +98,9 @@ def get_db():
     finally:
         db.close()
 
+
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login")
+
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     credentials_exception = HTTPException(status_code=401, detail="Could not validate credentials", headers={"WWW-Authenticate": "Bearer"})
@@ -79,26 +116,83 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
     return user
 
+
 def require_farmer(current_user: models.User = Depends(get_current_user)):
     if current_user.role != "farmer":
         raise HTTPException(status_code=403, detail="Only farmers can perform this action")
     return current_user
+
 
 def require_customer(current_user: models.User = Depends(get_current_user)):
     if current_user.role == "farmer":
         raise HTTPException(status_code=403, detail="Farmers can't place orders. Log in with a customer account to buy.")
     return current_user
 
+
+# ============================================================
+# Payment email side-effect (background task, fresh DB session)
+# ============================================================
+# A successful payment should fire off two emails: the customer's receipt
+# and the farmer's "new paid order" alert. Both are best-effort — we log
+# and move on if Brevo is down, we never fail the payment response.
+def _notify_order_paid(order_id: int):
+    """Background task: email both customer and farmer for a paid order."""
+    db = SessionLocal()
+    try:
+        order = db.query(models.Order).filter(models.Order.id == order_id).first()
+        if not order:
+            log.warning("Notify: order %s not found", order_id)
+            return
+
+        # customer receipt
+        customer = db.query(models.User).filter(models.User.username == order.buyer_username).first()
+        if customer and customer.email:
+            try:
+                email_service.send_order_confirmed_email(customer.email, order)
+            except Exception as e:
+                log.error("Order-confirmed email failed for order %s: %s", order_id, e)
+
+        # farmer alert
+        if order.farmer_id:
+            farmer = db.query(models.User).filter(models.User.id == order.farmer_id).first()
+            if farmer and farmer.email:
+                try:
+                    email_service.send_farmer_new_order_email(farmer.email, farmer.username, order)
+                except Exception as e:
+                    log.error("Farmer new-order email failed for order %s: %s", order_id, e)
+    finally:
+        db.close()
+
+
+# Wrapper around services.settle_payment that also queues the emails on
+# transition pending -> completed (so we never double-email).
+def _settle_and_notify(db, payment, status_data, background_tasks: BackgroundTasks):
+    was_completed = payment.status == "completed"
+    new_status = services.settle_payment(db, payment, status_data)
+    if new_status == "completed" and not was_completed:
+        background_tasks.add_task(_notify_order_paid, payment.order_id)
+    return new_status
+
+
+# ============================================================
+# Health & root
+# ============================================================
 @app.get("/")
 def read_root():
     return {"message": "Shamba Fresh API is running"}
+
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
+
+# ============================================================
+# AUTH
+# ============================================================
 @app.post("/api/signup", response_model=schemas.UserResponse)
-def signup(user: schemas.UserCreate, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def signup(request: Request, user: schemas.UserCreate, db: Session = Depends(get_db)):
     username = services.clean_username(user.username).lower()
     email = services.clean_email(user.email)
     services.check_password(user.password)
@@ -108,7 +202,7 @@ def signup(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
     role = "farmer" if user.role == "farmer" else "customer"
     phone = payment_method = payment_number = None
-    
+
     if role == "farmer":
         phone = services.normalize_kenyan_phone(user.phone)
         if not phone:
@@ -125,8 +219,10 @@ def signup(user: schemas.UserCreate, db: Session = Depends(get_db)):
     db.refresh(new_user)
     return new_user
 
+
 @app.post("/api/login")
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.username == form_data.username.strip().lower()).first()
     if not user or not auth.verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect username or password")
@@ -138,8 +234,10 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
         "profile_picture": user.profile_picture,
     }
 
+
 @app.post("/api/forgot-password")
-def forgot_password(req: schemas.ForgotPasswordRequest, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def forgot_password(request: Request, req: schemas.ForgotPasswordRequest, db: Session = Depends(get_db)):
     email = req.email.strip().lower()
     users = db.query(models.User).filter(func.lower(models.User.email) == email).all()
     log.info("Reset requested: email matched these accounts: %s", [u.username for u in users])
@@ -158,8 +256,10 @@ def forgot_password(req: schemas.ForgotPasswordRequest, db: Session = Depends(ge
 
     return {"message": "If that email exists, a reset link was sent."}
 
+
 @app.post("/api/reset-password")
-def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def reset_password(request: Request, req: schemas.ResetPasswordRequest, db: Session = Depends(get_db)):
     users = db.query(models.User).filter(models.User.reset_token == req.token).all()
     if not users:
         raise HTTPException(status_code=400, detail="Invalid or expired reset token")
@@ -171,7 +271,7 @@ def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_
 
     services.check_password(req.new_password)
     new_hash = auth.get_password_hash(req.new_password)
-    
+
     for user in users:
         user.hashed_password = new_hash
         user.reset_token = None
@@ -183,17 +283,23 @@ def reset_password(req: schemas.ResetPasswordRequest, db: Session = Depends(get_
         log.info("Password reset successfully saved for accounts: %s", [u.username for u in users])
     except Exception as e:
         db.rollback()
-        log.error(f"Failed to save new password: {e}")
+        log.error("Failed to save new password: %s", e)
         raise HTTPException(status_code=500, detail="Could not update password in database.")
 
     return {"message": "Password updated successfully"}
 
+
+# ============================================================
+# ME / PROFILE
+# ============================================================
 @app.get("/api/me", response_model=schemas.UserResponse)
 def read_me(current_user: models.User = Depends(get_current_user)):
     return current_user
 
+
 @app.put("/api/me", response_model=schemas.UserResponse)
-def update_profile(user_update: schemas.UserUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+@limiter.limit("20/minute")
+def update_profile(request: Request, user_update: schemas.UserUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     fields = user_update.model_dump(exclude_unset=True)
     if fields.get("email"):
         current_user.email = services.clean_email(fields["email"])
@@ -220,8 +326,10 @@ def update_profile(user_update: schemas.UserUpdate, current_user: models.User = 
     db.refresh(current_user)
     return current_user
 
+
 @app.post("/api/me/avatar", response_model=schemas.UserResponse)
-def upload_avatar(file: UploadFile = File(...), current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def upload_avatar(request: Request, file: UploadFile = File(...), current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     data = file.file.read(config.MAX_AVATAR_BYTES + 1)
     if len(data) > config.MAX_AVATAR_BYTES:
         raise HTTPException(status_code=400, detail="Image is too large. The maximum size is 2 MB.")
@@ -234,8 +342,10 @@ def upload_avatar(file: UploadFile = File(...), current_user: models.User = Depe
     storage.delete_image(old_url)
     return current_user
 
+
 @app.delete("/api/me/avatar", response_model=schemas.UserResponse)
-def delete_avatar(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def delete_avatar(request: Request, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     old_url = current_user.profile_picture
     current_user.profile_picture = None
     db.commit()
@@ -243,10 +353,15 @@ def delete_avatar(current_user: models.User = Depends(get_current_user), db: Ses
     storage.delete_image(old_url)
     return current_user
 
+
+# ============================================================
+# PRODUCTS
+# ============================================================
 @app.get("/api/products", response_model=list[schemas.ProductResponse])
 def get_products(db: Session = Depends(get_db)):
     return (db.query(models.Product).options(joinedload(models.Product.owner))
             .order_by(models.Product.id.desc()).all())
+
 
 @app.get("/api/products/{product_id}", response_model=schemas.ProductResponse)
 def get_product(product_id: int, db: Session = Depends(get_db)):
@@ -256,14 +371,27 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Product not found")
     return product
 
+
 @app.get("/api/my-products", response_model=list[schemas.ProductResponse])
 def get_my_products(current_user: models.User = Depends(require_farmer), db: Session = Depends(get_db)):
     return (db.query(models.Product).options(joinedload(models.Product.owner))
             .filter(models.Product.farmer_id == current_user.id)
             .order_by(models.Product.id.desc()).all())
 
+
 @app.post("/api/upload", response_model=schemas.ProductResponse)
-def upload_product(item_name: str = Form(...), unit_price: str = Form(...), unit: str = Form(...), stock: str = Form(...), category: str = Form("vegetables"), file: UploadFile = File(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
+@limiter.limit("20/minute")
+def upload_product(
+    request: Request,
+    item_name: str = Form(...),
+    unit_price: str = Form(...),
+    unit: str = Form(...),
+    stock: str = Form(...),
+    category: str = Form("vegetables"),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_farmer),
+):
     name = item_name.strip()
     if not 2 <= len(name) <= 80:
         raise HTTPException(status_code=400, detail="Product name must be 2 to 80 characters")
@@ -289,8 +417,10 @@ def upload_product(item_name: str = Form(...), unit_price: str = Form(...), unit
     db.refresh(product)
     return product
 
+
 @app.patch("/api/products/{product_id}", response_model=schemas.ProductResponse)
-def update_product_stock(product_id: int, stock: str = Form(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
+@limiter.limit("30/minute")
+def update_product_stock(request: Request, product_id: int, stock: str = Form(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -301,8 +431,10 @@ def update_product_stock(product_id: int, stock: str = Form(...), db: Session = 
     db.refresh(product)
     return product
 
+
 @app.delete("/api/products/{product_id}")
-def delete_product(product_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
+@limiter.limit("20/minute")
+def delete_product(request: Request, product_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -315,7 +447,12 @@ def delete_product(product_id: int, db: Session = Depends(get_db), current_user:
     storage.delete_image(image_url)
     return {"detail": "Product removed"}
 
+
+# ============================================================
+# PAYMENTS (checkout / pay / verify)
+# ============================================================
 TRACKING_ID_RE = re.compile(r"^[A-Za-z0-9\-]{8,64}$")
+
 
 def _own_order(db, order_id, user):
     order = (db.query(models.Order).options(joinedload(models.Order.payments))
@@ -323,6 +460,7 @@ def _own_order(db, order_id, user):
     if not order or order.buyer_username != user.username:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
+
 
 def _start_payment(db, order, user, email=None):
     now = services.now_iso()
@@ -336,17 +474,16 @@ def _start_payment(db, order, user, email=None):
     db.commit()
     db.refresh(payment)
 
-    pesapal_phone = order.phone or user.phone or "254712345678"
+    customer_phone = order.phone or user.phone or "254712345678"
     customer_email = user.email or email or config.PESAPAL_FALLBACK_EMAIL
 
     try:
-        # Trigger IntaSend STK Push
         invoice_id = intasend_service.send_stk_push(
-            phone_number=pesapal_phone,
+            phone_number=customer_phone,
             amount=order.amount,
             narrative=f"{order.qty} x {order.product_name}",
             api_ref=payment.merchant_reference,
-            email=customer_email
+            email=customer_email,
         )
     except intasend_service.PaymentGatewayError:
         log.exception("Could not start payment for order %s", order.id)
@@ -361,11 +498,13 @@ def _start_payment(db, order, user, email=None):
     db.commit()
     return {"order_id": order.id, "message": "Prompt sent successfully. Check your phone."}
 
-def _verify_payment(db, payment):
+
+def _verify_payment(db, payment, background_tasks: BackgroundTasks):
     if not payment.tracking_id or payment.status in services.SETTLED_STATES:
         return
     status_data = intasend_service.fetch_status(payment.tracking_id)
-    services.settle_payment(db, payment, status_data)
+    _settle_and_notify(db, payment, status_data, background_tasks)
+
 
 def _verify_response(db, order, payment):
     db.refresh(order)
@@ -374,8 +513,10 @@ def _verify_response(db, order, payment):
         payment_status=payment.status if payment else order.payment_status,
     )
 
+
 @app.post("/api/checkout", response_model=schemas.CheckoutResponse)
-def checkout(req: schemas.CheckoutRequest, db: Session = Depends(get_db), current_user: models.User = Depends(require_customer)):
+@limiter.limit("10/minute")
+def checkout(request: Request, req: schemas.CheckoutRequest, db: Session = Depends(get_db), current_user: models.User = Depends(require_customer)):
     product = db.query(models.Product).filter(models.Product.id == req.product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -385,7 +526,7 @@ def checkout(req: schemas.CheckoutRequest, db: Session = Depends(get_db), curren
         raise HTTPException(status_code=400, detail="This product has no valid price yet. Please contact the farmer.")
     services.check_stock(req.quantity, product.stock)
 
-    # NEW: Use the phone number typed at checkout
+    # Use the phone number typed at checkout (customer may pay for someone else)
     phone = services.normalize_kenyan_phone(req.phone)
     if not phone:
         raise HTTPException(status_code=400, detail="Enter a valid M-Pesa phone number, e.g. 0712345678")
@@ -410,8 +551,10 @@ def checkout(req: schemas.CheckoutRequest, db: Session = Depends(get_db), curren
 
     return _start_payment(db, order, current_user, email)
 
+
 @app.post("/api/orders/{order_id}/pay", response_model=schemas.CheckoutResponse)
-def pay_for_order(order_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_customer)):
+@limiter.limit("10/minute")
+def pay_for_order(request: Request, order_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_customer)):
     order = _own_order(db, order_id, current_user)
     if order.status != "pending":
         raise HTTPException(status_code=400, detail="This order has already been paid")
@@ -422,35 +565,41 @@ def pay_for_order(order_id: int, db: Session = Depends(get_db), current_user: mo
     services.check_stock(order.qty, order.product.stock)
     return _start_payment(db, order, current_user)
 
+
 @app.post("/api/payments/verify", response_model=schemas.VerifyResponse)
-def verify_by_tracking_id(req: schemas.VerifyRequest, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+@limiter.limit("30/minute")
+def verify_by_tracking_id(request: Request, req: schemas.VerifyRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     if not TRACKING_ID_RE.match(req.order_tracking_id):
         raise HTTPException(status_code=400, detail="Invalid payment reference")
     payment = db.query(models.Payment).filter(models.Payment.tracking_id == req.order_tracking_id).first()
     if not payment or payment.order is None or payment.order.buyer_username != current_user.username:
         raise HTTPException(status_code=404, detail="Payment not found")
     try:
-        _verify_payment(db, payment)
+        _verify_payment(db, payment, background_tasks)
     except intasend_service.PaymentGatewayError:
         log.exception("Verify failed for %s", payment.merchant_reference)
         raise HTTPException(status_code=502, detail="We couldn't check the payment just now. Please try again shortly.")
     return _verify_response(db, payment.order, payment)
 
+
 @app.post("/api/orders/{order_id}/verify", response_model=schemas.VerifyResponse)
-def verify_order(order_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+@limiter.limit("60/minute")
+def verify_order(request: Request, order_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     order = _own_order(db, order_id, current_user)
     try:
+        # Only the 3 newest attempts (an old failed attempt doesn't need re-checking)
         for payment in order.payments[-3:]:
-            _verify_payment(db, payment)
+            _verify_payment(db, payment, background_tasks)
     except intasend_service.PaymentGatewayError:
         log.exception("Verify failed for order %s", order.id)
         raise HTTPException(status_code=502, detail="We couldn't check the payment just now. Please try again shortly.")
     return _verify_response(db, order, None)
 
+
 @app.post("/api/intasend/webhook")
-async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
+async def intasend_webhook(request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     data = await request.json()
-    
+
     if data.get("challenge") != config.INTASEND_WEBHOOK_CHALLENGE:
         log.warning("IntaSend webhook received with invalid challenge")
         raise HTTPException(status_code=403, detail="Invalid challenge")
@@ -465,17 +614,22 @@ async def intasend_webhook(request: Request, db: Session = Depends(get_db)):
         return {"status": "ignored"}
 
     try:
-        services.settle_payment(db, payment, data)
+        _settle_and_notify(db, payment, data, background_tasks)
     except Exception as e:
-        log.error(f"Failed to settle payment via webhook: {e}")
-    
+        log.error("Failed to settle payment via webhook: %s", e)
+
     return {"status": "success"}
 
+
+# ============================================================
+# ORDERS (views + status updates)
+# ============================================================
 @app.get("/api/my-orders", response_model=list[schemas.OrderResponse])
 def get_my_orders(current_user: models.User = Depends(require_farmer), db: Session = Depends(get_db)):
     return (db.query(models.Order).options(joinedload(models.Order.payments))
             .filter(models.Order.farmer_id == current_user.id, models.Order.status != "pending")
             .order_by(models.Order.id.desc()).all())
+
 
 @app.get("/api/my-orders/buying", response_model=list[schemas.OrderResponse])
 def get_my_orders_as_buyer(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -483,8 +637,10 @@ def get_my_orders_as_buyer(current_user: models.User = Depends(get_current_user)
             .filter(models.Order.buyer_username == current_user.username)
             .order_by(models.Order.id.desc()).all())
 
+
 @app.patch("/api/orders/{order_id}/status", response_model=schemas.OrderResponse)
-def update_order_status(order_id: int, new_status: str = Form(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
+@limiter.limit("30/minute")
+def update_order_status(request: Request, order_id: int, new_status: str = Form(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_farmer)):
     if new_status != "delivered":
         raise HTTPException(status_code=400, detail="You can only mark an order as delivered")
     order = db.query(models.Order).filter(models.Order.id == order_id).first()
@@ -497,12 +653,23 @@ def update_order_status(order_id: int, new_status: str = Form(...), db: Session 
     db.refresh(order)
     return order
 
+
+# ============================================================
+# CONTACT
+# ============================================================
 @app.post("/api/contact", response_model=schemas.ContactMessageResponse)
-def submit_contact_form(msg: schemas.ContactMessageCreate, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def submit_contact_form(request: Request, msg: schemas.ContactMessageCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     new_msg = models.ContactMessage(
         name=msg.name.strip(), email=services.clean_email(msg.email), message=msg.message.strip(),
     )
     db.add(new_msg)
     db.commit()
     db.refresh(new_msg)
+
+    # Fire-and-forget admin notification. Never blocks or fails the request.
+    background_tasks.add_task(
+        email_service.send_contact_notification_email,
+        new_msg.name, new_msg.email, new_msg.message,
+    )
     return new_msg

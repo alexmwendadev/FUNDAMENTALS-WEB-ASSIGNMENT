@@ -1,4 +1,3 @@
-
 """Central settings."""
 import logging
 import os
@@ -54,6 +53,9 @@ PESAPAL_FALLBACK_EMAIL = _clean_env("PESAPAL_FALLBACK_EMAIL", "customer@example.
 # --- Brevo Email Configuration ---
 BREVO_API_KEY = _clean_env("BREVO_API_KEY")
 BREVO_SENDER_EMAIL = _clean_env("BREVO_SENDER_EMAIL", "noreply@shambafresh.com")
+
+# Where contact-form messages are emailed (falls back to the sender address)
+CONTACT_RECIPIENT_EMAIL = _clean_env("CONTACT_RECIPIENT_EMAIL", BREVO_SENDER_EMAIL)
 
 UPLOAD_DIR = _clean_env("UPLOAD_DIR", "uploads")
 CLOUDINARY_URL = _clean_env("CLOUDINARY_URL")

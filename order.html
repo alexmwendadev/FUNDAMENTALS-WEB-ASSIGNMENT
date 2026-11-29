@@ -21,43 +21,94 @@
     </div>
     <div class="auth-right signup-mode">
       <div class="auth-form-container">
-        <h2>Checkout</h2>
+
+        <!-- Product summary: always visible -->
+        <h2 id="page-title">Checkout</h2>
         <p class="subtitle" id="product-summary">Loading...</p>
 
-        <form id="checkout-form">
-          <div class="input-group">
-            <label for="order-qty">Quantity (<span id="qty-unit">kg</span>)</label>
-            <input type="number" id="order-qty" min="1" step="1" value="1" required>
-            <small id="qty-error" class="feedback"></small>
-            <small class="hint" id="qty-hint"></small>
-          </div>
-          
-          <div class="order-total-row" style="background: var(--sage); border: 2px dashed var(--leaf); padding: 16px; border-radius: 8px; margin: 20px 0; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 1.1rem; font-weight: 600; color: var(--leaf);">Total to Pay:</span>
-            <strong id="order-total" style="font-size: 1.8rem; color: var(--leaf); font-family: var(--head);">—</strong>
-          </div>
+        <!-- ============ STATE 1: FORM ============ -->
+        <div id="state-form">
+          <form id="checkout-form">
+            <div class="input-group">
+              <label for="order-qty">Quantity (<span id="qty-unit">kg</span>)</label>
+              <input type="number" id="order-qty" min="1" step="1" value="1" required>
+              <small id="qty-error" class="feedback"></small>
+              <small class="hint" id="qty-hint"></small>
+            </div>
 
-          <!-- NEW: M-Pesa Phone Number Input -->
-          <div class="input-group">
-            <label for="phone">M-Pesa Phone Number</label>
-            <input type="tel" id="phone" placeholder="0712 345 678" required>
-            <small class="hint">The prompt will be sent to this number.</small>
-          </div>
+            <div class="order-total-row">
+              <span>Total to Pay:</span>
+              <strong id="order-total">—</strong>
+            </div>
 
-          <div class="input-group">
-            <label for="email">Email Address</label>
-            <input type="email" id="email" placeholder="you@example.com" required>
-            <small class="hint">Your payment receipt is sent here.</small>
+            <div class="input-group">
+              <label for="phone">M-Pesa Phone Number</label>
+              <input type="tel" id="phone" placeholder="0712 345 678" required>
+              <small class="hint">The prompt will be sent to this number.</small>
+            </div>
+
+            <div class="input-group">
+              <label for="email">Email Address</label>
+              <input type="email" id="email" placeholder="you@example.com" required>
+              <small class="hint">Your payment receipt is sent here.</small>
+            </div>
+
+            <div class="input-group">
+              <label for="location">Delivery Location</label>
+              <input type="text" id="location" placeholder="e.g. Thika Road, Nairobi" required>
+            </div>
+
+            <button type="submit" class="btn main auth-submit" id="pay-btn">Continue to payment</button>
+            <small id="checkout-msg" class="feedback" role="status" style="text-align:center; margin-top:10px;"></small>
+          </form>
+        </div>
+
+        <!-- ============ STATE 2: WAITING FOR PIN ============ -->
+        <div id="state-waiting" style="display: none; text-align: center;">
+          <div class="payment-spinner"></div>
+          <h2 style="color: var(--leaf); margin-bottom: 10px;">Waiting for payment...</h2>
+          <p class="subtitle" style="margin-bottom: 20px;">
+            Enter your M-Pesa PIN on your phone.<br>
+            This page updates on its own — don't close it.
+          </p>
+          <p id="waiting-status" style="font-size: 0.9rem; color: #888;">Checking status...</p>
+        </div>
+
+        <!-- ============ STATE 3: SUCCESS ============ -->
+        <div id="state-success" style="display: none; text-align: center;">
+          <div class="result-icon ok" style="margin: 0 auto 20px;">✓</div>
+          <h2 style="color: var(--leaf);">Payment Received!</h2>
+          <p class="subtitle">Your order has been confirmed and the farmer has been notified.</p>
+          <p id="success-details" style="margin-bottom: 24px; font-size: 1.05rem;"></p>
+          <a href="customer-dashboard.html" class="btn main auth-submit" style="text-decoration: none; display: inline-block;">View My Orders</a>
+        </div>
+
+        <!-- ============ STATE 4: FAILED ============ -->
+        <div id="state-failed" style="display: none; text-align: center;">
+          <div class="result-icon bad" style="margin: 0 auto 20px;">!</div>
+          <h2 style="color: #c0392b;">Payment Failed</h2>
+          <p class="subtitle" id="failed-message">The payment was not completed. You can try again.</p>
+          <div class="result-actions">
+            <button class="btn main" id="failed-retry">Try Again</button>
+            <a href="customer-dashboard.html" class="btn alt" style="text-decoration: none;">My Orders</a>
           </div>
-          
-          <div class="input-group">
-            <label for="location">Delivery Location</label>
-            <input type="text" id="location" placeholder="e.g. Thika Road, Nairobi" required>
+        </div>
+
+        <!-- ============ STATE 5: TIMEOUT ============ -->
+        <div id="state-timeout" style="display: none; text-align: center;">
+          <div class="result-icon wait" style="margin: 0 auto 20px;">?</div>
+          <h2 style="color: #b8a04a;">Still Waiting</h2>
+          <p class="subtitle">
+            We haven't received confirmation yet — M-Pesa can be slow.
+            Your order is saved. You can check again from My Orders.
+          </p>
+          <p id="timeout-order-details" style="margin-bottom: 20px; font-size: 0.95rem; color: #666;"></p>
+          <div class="result-actions">
+            <button class="btn main" id="timeout-recheck">Check Now</button>
+            <a href="customer-dashboard.html" class="btn alt" style="text-decoration: none;">My Orders</a>
           </div>
-          
-          <button type="submit" class="btn main auth-submit" id="pay-btn">Continue to payment</button>
-          <small id="checkout-msg" class="feedback" role="status" style="text-align:center; margin-top:10px;"></small>
-        </form>
+        </div>
+
       </div>
     </div>
   </div>

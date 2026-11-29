@@ -1,18 +1,16 @@
-// CHECKOUT: pick a quantity, then trigger the M-Pesa prompt.
+// CHECKOUT: place an order, send an M-Pesa prompt, then poll until confirmed.
+// The customer stays on this page and watches the status update live.
 (async function () {
-    // the login token saved by the login page; no token means they aren't logged in
+    // no token = not logged in
     const token = localStorage.getItem('shamba_token');
-    // send them to the login page and stop this script
     if (!token) { window.location.href = 'login.html'; return; }
-    // the header that proves who the buyer is on every API call
     const authHeaders = { 'Authorization': `Bearer ${token}` };
 
-    // the product id comes from the address, e.g. order.html?product=5
+    // product id comes from the URL: order.html?product=5
     const productId = new URLSearchParams(window.location.search).get('product');
-    // no product chosen: back to the shop
     if (!productId) { window.location.href = 'products.html'; return; }
 
-    // grab the page elements once
+    // DOM references (grabbed once)
     const summary = document.getElementById('product-summary');
     const form = document.getElementById('checkout-form');
     const qtyInput = document.getElementById('order-qty');
@@ -24,13 +22,22 @@
     const btn = document.getElementById('pay-btn');
     const msg = document.getElementById('checkout-msg');
 
-    // shows a green (ok) or red (error) message under the form
+    // ---- State machine: only one of these is visible at a time ----
+    const STATES = ['form', 'waiting', 'success', 'failed', 'timeout'];
+    function showState(name) {
+        STATES.forEach(s => {
+            const el = document.getElementById('state-' + s);
+            if (el) el.style.display = s === name ? '' : 'none';
+        });
+    }
+
+    // Inline error under the form (used before submission and after checkout failure)
     function say(text, ok) {
         msg.textContent = text;
         msg.className = 'feedback ' + (ok ? 'success' : 'error');
     }
 
-    // product = what is being bought, me = the logged-in user
+    // ---- Load product & current user ----
     let product, me;
     try {
         const [pRes, meRes] = await Promise.all([
@@ -38,7 +45,11 @@
             fetch(`${API_BASE}/api/me`, { headers: authHeaders }),
         ]);
         if (meRes.status === 401) { clearSession(); window.location.href = 'login.html'; return; }
-        if (!pRes.ok) { say('That product is no longer available. Taking you back to the shop...', false); setTimeout(() => { window.location.href = 'products.html'; }, 2000); return; }
+        if (!pRes.ok) {
+            say('That product is no longer available. Taking you back to the shop...', false);
+            setTimeout(() => { window.location.href = 'products.html'; }, 2000);
+            return;
+        }
         product = await pRes.json();
         me = await meRes.json();
     } catch {
@@ -47,13 +58,15 @@
         return;
     }
 
+    // Farmers can't buy
     if (me.role === 'farmer') {
         say("Farmers can't place orders. Log in with a customer account to buy.", false);
         btn.disabled = true;
         setTimeout(() => { window.location.href = 'dashboard.html'; }, 2500);
         return;
     }
-    
+
+    // Out of stock
     if (product.stock <= 0) {
         summary.textContent = `${product.item_name} is out of stock.`;
         btn.disabled = true;
@@ -61,17 +74,17 @@
         return;
     }
 
+    // Fill summary and defaults
     summary.textContent = `${product.item_name} · ${formatKES(product.unit_price)} / ${product.unit} · by ${product.farmer_username || 'the farmer'}`;
     qtyInput.min = 1;
     qtyInput.max = product.stock;
     qtyInput.value = 1;
-    
     document.getElementById('qty-unit').textContent = product.unit;
     document.getElementById('qty-hint').textContent = `${product.stock} ${product.unit} available`;
-    
     phoneInput.value = me.phone || '';
     emailInput.value = me.email || '';
 
+    // ---- Quantity validation + running total ----
     function currentQty() {
         const n = parseInt(qtyInput.value, 10);
         if (n > product.stock) {
@@ -87,31 +100,109 @@
         }
         return null;
     }
-    
     function updateTotal() {
         const qty = currentQty();
         totalEl.textContent = qty ? formatKES(product.unit_price * qty) : '—';
     }
     qtyInput.addEventListener('input', updateTotal);
-    updateTotal(); 
+    updateTotal();
 
-    window.addEventListener('pageshow', (e) => {
-        if (e.persisted) { resetBtn(btn); }
+    // ---- Poll /verify until the order is paid, failed, or we give up ----
+    // Returns: { ok, order } | { failed: true } | { timeout: true } | { unauth: true }
+    async function pollForPayment(orderId, maxAttempts = 25, intervalMs = 3000, onTick = null) {
+        for (let i = 1; i <= maxAttempts; i++) {
+            await pause(intervalMs);
+            if (onTick) onTick(i, maxAttempts);
+            try {
+                const res = await fetch(`${API_BASE}/api/orders/${orderId}/verify`, {
+                    method: 'POST', headers: authHeaders,
+                });
+                // token expired mid-flow: bail out so the user re-authenticates
+                if (res.status === 401) return { unauth: true };
+                if (!res.ok) continue; // transient 5xx — try again next tick
+                const data = await res.json();
+                const status = data.order.status;
+                const pStatus = data.payment_status;
+                if (status === 'paid' || status === 'delivered') {
+                    return { ok: true, order: data.order };
+                }
+                if (pStatus === 'failed' || pStatus === 'reversed') {
+                    return { failed: true, order: data.order };
+                }
+            } catch {
+                // network blip - just try again next tick
+            }
+        }
+        return { timeout: true };
+    }
+
+    // Small helper used by the timeout screen so they can re-check without reloading
+    async function recheckTimeoutOrder(orderId) {
+        const checkBtn = document.getElementById('timeout-recheck');
+        setBtn(checkBtn, 'Checking...');
+        try {
+            const res = await fetch(`${API_BASE}/api/orders/${orderId}/verify`, {
+                method: 'POST', headers: authHeaders,
+            });
+            if (res.status === 401) { clearSession(); window.location.href = 'login.html'; return; }
+            const data = await res.json();
+            if (data.order && (data.order.status === 'paid' || data.order.status === 'delivered')) {
+                showSuccess(data.order);
+                return;
+            }
+            if (data.payment_status === 'failed' || data.payment_status === 'reversed') {
+                showFailed(data.order);
+                return;
+            }
+        } catch { /* fall through */ }
+        resetBtn(checkBtn);
+        showToast('Still waiting for confirmation. Try again in a moment.');
+    }
+
+    function showSuccess(order) {
+        document.getElementById('success-details').innerHTML =
+            `<strong>${product.item_name}</strong><br>` +
+            `${order.qty} ${order.unit || ''} · ${formatKES(order.amount)}<br>` +
+            `<small style="color:#888">Order #${order.id}</small>`;
+        showState('success');
+        document.getElementById('page-title').textContent = 'Order Confirmed';
+    }
+
+    function showFailed(order) {
+        document.getElementById('failed-message').textContent =
+            order && order.id
+                ? `Order #${order.id} could not be paid. Check the phone number and try again.`
+                : 'The payment was not completed. You can try again.';
+        showState('failed');
+    }
+
+    function showTimeout(orderId) {
+        document.getElementById('timeout-order-details').innerHTML =
+            `Order <strong>#${orderId}</strong> is saved as pending.`;
+        // Wire the "Check Now" button for this specific order
+        const checkBtn = document.getElementById('timeout-recheck');
+        checkBtn.onclick = () => recheckTimeoutOrder(orderId);
+        showState('timeout');
+    }
+
+    // "Try Again" on the failed screen: go back to the form (form data preserved)
+    document.getElementById('failed-retry').addEventListener('click', () => {
+        showState('form');
+        resetBtn(btn);
     });
 
+    // ---- Submit: place order, then poll for confirmation ----
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         msg.className = 'feedback';
         msg.textContent = '';
 
         const qty = currentQty();
-        if (!qty) { 
-            qtyInput.focus();
-            return; 
-        }
+        if (!qty) { qtyInput.focus(); return; }
 
         setBtn(btn, 'Preparing payment...');
 
+        let orderId;
         try {
             const res = await fetch(`${API_BASE}/api/checkout`, {
                 method: 'POST',
@@ -126,18 +217,33 @@
             });
             const data = await res.json();
             if (!res.ok) throw new Error(errorMessage(data, 'Could not start the payment.'));
-
-            say('✅ Prompt sent! Check your phone and enter your M-Pesa PIN.', true);
-            setBtn(btn, 'Prompt Sent!');
-            
-            // Redirect to the dashboard after 3.5 seconds so they can see the order update
-            setTimeout(() => {
-                window.location.href = 'customer-dashboard.html';
-            }, 3500);
-            
-        } catch (error) {
-            say(error.message, false);
+            orderId = data.order_id;
+        } catch (err) {
+            // checkout itself failed: stay on the form so they can fix their input
+            say(err.message, false);
             resetBtn(btn);
+            return;
+        }
+
+        // Prompt was sent: switch to the live waiting screen
+        showState('waiting');
+        document.getElementById('page-title').textContent = 'Complete Payment';
+        const waitingEl = document.getElementById('waiting-status');
+        waitingEl.textContent = 'Sent! Check your phone for the M-Pesa prompt.';
+
+        const result = await pollForPayment(orderId, 25, 3000, (i, total) => {
+            waitingEl.textContent = `Checking... (${i}/${total})`;
+        });
+
+        if (result.ok) {
+            showSuccess(result.order);
+        } else if (result.failed) {
+            showFailed(result.order);
+        } else if (result.unauth) {
+            clearSession();
+            window.location.href = 'login.html';
+        } else {
+            showTimeout(orderId);
         }
     });
 })();
